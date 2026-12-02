@@ -47,7 +47,12 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg-0); color: var(--text); font: 14px/1.55 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 1px 6px; -webkit-appearance: none; appearance: none; }
+/* Same rendering in every engine: iPhone's WebKit pads buttons 14px a side (icons drift off-centre), inflates text
+   and styles text boxes; Chrome/Android doesn't. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+input, textarea { -webkit-appearance: none; appearance: none; }
+* { -webkit-tap-highlight-color: transparent; }
 input, textarea, select { font: inherit; color: inherit; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .hidden { display: none !important; }
@@ -245,6 +250,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .att button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg-active); color: var(--text); font-size: 11px; line-height: 1; }
 .composer-meta { display: flex; align-items: center; gap: 6px; padding: 8px 6px 0; font-size: 12.5px; color: var(--muted); }
 .meta-spacer { flex: 1; }
+.meta-break { display: none; }
 .meta-btn { padding: 3px 8px; border-radius: 6px; color: var(--text-2); }
 .meta-btn:hover { background: var(--bg-elev-2); color: var(--text); }
 .meta-btn.dim { color: var(--muted); }
@@ -505,6 +511,14 @@ details.raw pre { font: 11px/1.5 var(--mono); white-space: pre-wrap; word-break:
   #transcript { padding: 18px 14px 28px; }
   #composer-wrap { padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
   .composer-meta { flex-wrap: wrap; row-gap: 4px; }
+  /* Two tidy lines under the message box: Roundtable … security level, then model (one line, cut with …),
+     thinking level and status. The "Enter sends as" hint gets its own line when it shows. */
+  .meta-break { display: block; flex-basis: 100%; height: 0; }
+  #model-btn { flex: 1 1 0; min-width: 0; text-align: left; }
+  #model-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #thinking-btn, #run-indicator { flex: none; }
+  #run-indicator { margin-right: 6px; }
+  #queue-mode-wrap { order: 20; flex-basis: 100%; }
   .ext-status { display: none; }
   .msg-user .bubble { max-width: 92%; }
   .suggestions { grid-template-columns: 1fr; }
@@ -1091,3 +1105,7 @@ select option:disabled { color: var(--text-3, #5d6b7d); }
 .pair-done { margin: 8px 0; padding: 9px; border-radius: 10px; background: rgba(var(--accent-rgb), .12); color: var(--ok); font-weight: 600; }
 .pair-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; text-align: left; color: var(--text-2); font-size: 13px; }
 .pair-modal .actions { justify-content: space-between; }
+/* Paths cut from the left (direction: rtl) keep their slashes in place: anchor them as left-to-right text. */
+.ws-path::before, .ws-path::after, .outputs .out .p::before, .outputs .out .p::after { content: "\200E"; }
+/* Hints in message boxes stay on one line (cut with …) instead of wrapping into a half-hidden second line. */
+textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

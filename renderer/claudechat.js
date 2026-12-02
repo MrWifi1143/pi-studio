@@ -161,7 +161,9 @@ async function openClaudeChat(item) {
         .catch((e) => { f.error = e.message; renderAtts(); toast(`${file.name}: ${e.message}`, "error"); });
     };
     const foot = h("div", "cc-composer");
-    const ta = h("textarea"); ta.rows = 1; ta.placeholder = `Message ${TOOL}… (/ for commands)`;
+    const ta = h("textarea"); ta.rows = 1;
+    ta.dataset.fullHint = `Message ${TOOL}… (/ for commands)`; ta.dataset.shortHint = `Message ${TOOL}…`; // swapped by fitHints() as the screen changes
+    ta.placeholder = matchMedia("(max-width: 760px)").matches ? ta.dataset.shortHint : ta.dataset.fullHint;
     const attB = h("button", "icon-btn"); attB.title = "Attach files or pictures"; attB.append(svg('<path d="M10 4v12M4 10h12"/>'));
     attB.onclick = () => pickImageFiles(addFile, true);
     const emojiB = emojiButton(ta);

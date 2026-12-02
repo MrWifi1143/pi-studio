@@ -48,8 +48,9 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         NSLayoutConstraint.activate([
-            web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            // Inside the safe area on every edge: the notch is at the top in portrait and on a side in landscape.
+            web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])

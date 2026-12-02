@@ -8,7 +8,7 @@
   const PHONE = "phone";
   const PLATFORM = (window.PiStudioApp.platform && window.PiStudioApp.platform()) || "android";
   const DIRECT_NAME = PLATFORM === "desktop" ? "This computer" : "This phone";
-  const DEVICE = PLATFORM === "desktop" ? "PC" : "Phone";
+  const DEVICE = PLATFORM === "desktop" ? "PC" : PLATFORM === "ios" ? "iPhone" : "Android phone";
   const LS = window.localStorage;
   const listeners = new Map();
   const emit = (ch, p) => { for (const fn of listeners.get(ch) || []) { try { fn(p); } catch (e) { console.error(e); } } };

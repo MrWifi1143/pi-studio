@@ -369,3 +369,16 @@ async function openNotes() {
   new MutationObserver(sync).observe($("#nav-computers"), { attributes: true, attributeFilter: ["class"] });
   sync();
 })();
+
+// Message-box hints that fit the screen, updated live when it changes (rotating a phone, resizing a window).
+const NARROW = matchMedia("(max-width: 760px)");
+function fitHints() {
+  const inp = $("#input");
+  if (inp) {
+    inp.dataset.fullHint ||= inp.placeholder;
+    inp.placeholder = NARROW.matches ? "Ask Pi anything" : inp.dataset.fullHint;
+  }
+  for (const ta of document.querySelectorAll(".cc-composer textarea[data-full-hint]")) ta.placeholder = NARROW.matches ? ta.dataset.shortHint : ta.dataset.fullHint;
+}
+NARROW.addEventListener?.("change", fitHints);
+fitHints();

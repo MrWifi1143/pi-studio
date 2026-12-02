@@ -413,7 +413,7 @@ async function appBus(c, ev) {
   if (ev.kind === "app_devices") return { text: apps.length ? apps.map((w) => `- ${w.dbg.name} (${w.dbg.platform || "app"})`).join("\n") : none };
   if (!apps.length) return { error: none };
   const want = String(ev.args.device || "").toLowerCase();
-  const ws = (want && apps.find((w) => w.dbg.name.toLowerCase().includes(want))) || apps[0];
+  const ws = (want && apps.find((w) => `${w.dbg.name} ${w.dbg.platform || ""}`.toLowerCase().includes(want))) || apps[0];
   if (ev.kind === "app_eval") { const r = await appRequest(ws, "eval", { js: String(ev.args.js || "") }); return { text: r.value ?? "undefined" }; }
   if (ev.kind === "app_screenshot") { const r = await appRequest(ws, "screenshot"); if (!r.image) return { error: "The app couldn't take a screenshot." }; return { text: `Screenshot of Pi Studio on ${ws.dbg.name}`, image: r.image, mime: r.mime || "image/jpeg" }; }
   return { error: `Unknown request ${ev.kind}` };
