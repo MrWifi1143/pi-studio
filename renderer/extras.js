@@ -382,3 +382,74 @@ function fitHints() {
 }
 NARROW.addEventListener?.("change", fitHints);
 fitHints();
+
+// ================================================================= iPhone updates
+// The iPhone app can't install itself; TrollStore, AltStore or SideStore can, from the release on GitHub.
+const IOS_RELEASES = "https://api.github.com/repos/MrWifi1143/pi-studio/releases/latest";
+const verCmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+function openIosUpdate(version, url) {
+  const app = window.PiStudioApp;
+  const pick = (label, desc, go) => { const b = h("button", "update-opt"); b.append(h("b", null, label), h("span", null, desc)); b.onclick = go; return b; };
+  return modal((box, close) => {
+    box.append(h("h3", null, `Update to Pi Studio ${version}`), h("p", null, "Pick the app you installed Pi Studio with. Your chats and pairing stay as they are."));
+    const remember = (k) => { try { localStorage.setItem("pistudio.ios.installer", k); } catch {} };
+    const last = (() => { try { return localStorage.getItem("pistudio.ios.installer"); } catch { return null; } })();
+    const opts = [
+      ["trollstore", "TrollStore", "Needs TrollStore → Settings → URL Scheme turned on.", () => app.openApp(`apple-magnifier://install?url=${encodeURIComponent(url)}`)],
+      ["altstore", "AltStore", "Opens AltStore to install it.", () => app.openApp(`altstore://install?url=${encodeURIComponent(url)}`)],
+      ["sidestore", "SideStore", "Opens SideStore to install it.", () => app.openApp(`sidestore://install?url=${encodeURIComponent(url)}`)],
+      ["file", "Download the file", "Then Share → your installer.", () => app.download(url)],
+    ].sort((a, b) => (a[0] === last ? -1 : b[0] === last ? 1 : 0));
+    for (const [k, label, desc, go] of opts) box.append(pick(label, desc, () => { remember(k); go(); close(true); }));
+    const a = h("div", "actions"); const c = h("button", "btn", "Not now"); c.onclick = () => close(null); a.append(c); box.append(a);
+  });
+}
+(() => {
+  const app = window.PiStudioApp;
+  if (app?.platform?.() !== "ios" || !app.appVersion || !app.openApp) return;
+  let last = 0;
+  const check = async () => {
+    if (Date.now() - last < 30 * 60e3) return;
+    last = Date.now();
+    const r = await fetch(IOS_RELEASES, { headers: { accept: "application/vnd.github+json" } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const ipa = r?.assets?.find((a) => /\.ipa$/i.test(a.name));
+    const v = String(r?.tag_name || "").replace(/^v/, "");
+    if (!ipa || !v || verCmp(v, app.appVersion()) <= 0) return;
+    let skip = null; try { skip = localStorage.getItem("pistudio.ios.skip"); } catch {}
+    if (skip === v) return;
+    banner("update", `Pi Studio ${v} is available for iPhone`, "", [
+      ["Update", () => openIosUpdate(v, ipa.browser_download_url)],
+      ["Later", () => { try { localStorage.setItem("pistudio.ios.skip", v); } catch {} banner("update", ""); }],
+    ]);
+  };
+  setTimeout(check, 6000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+})();
+
+// ================================================================= swipe gestures (phones)
+// Swipe in from the left edge for the sidebar, from the right edge for the side panel; swipe back to close.
+(() => {
+  const app = $("#app");
+  let sx = 0, sy = 0, t0 = 0, mode = null;
+  document.addEventListener("touchstart", (e) => {
+    mode = null;
+    if (!NARROW.matches || e.touches.length !== 1 || document.querySelector(".modal-back")) return;
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; t0 = Date.now();
+    if (app.classList.contains("side-open")) mode = "close-side";
+    else if (app.classList.contains("panel-open")) mode = "close-panel";
+    else if (sx < 28) mode = "open-side";
+    else if (sx > innerWidth - 28) mode = "open-panel";
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!mode) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const swipe = Date.now() - t0 < 700 && Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.7;
+    if (swipe) {
+      if (mode === "open-side" && dx > 0) { app.classList.remove("panel-open"); app.classList.add("side-open"); }
+      else if (mode === "open-panel" && dx < 0) { app.classList.remove("side-open"); app.classList.add("panel-open"); }
+      else if ((mode === "close-side" && dx < 0) || (mode === "close-panel" && dx > 0)) closeDrawers();
+    }
+    mode = null;
+  }, { passive: true });
+})();

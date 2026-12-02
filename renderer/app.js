@@ -2294,7 +2294,9 @@ async function renderServerTab(body) {
       const cb = h("input"); cb.type = "checkbox"; cb.checked = s.push;
       cb.onchange = () => { call("setPush", { on: cb.checked }); toast(cb.checked ? "You'll get approval notifications even when the app is closed." : "Background notifications off.", "info"); };
       tg.append(document.createTextNode("Notify me about approvals when the app is closed"), cb, h("span", "switch"));
-      card.append(tg, h("div", "hint", "Keeps a quiet “Watching for approvals” notification so Android lets it run. Approvals come with Allow / Deny buttons."));
+      card.append(tg, h("div", "hint", window.PiStudioApp?.platform?.() === "ios"
+        ? "Keeps Pi Studio running quietly in the background (it plays silence, like a music app does) so approvals reach you, with Allow / Deny. Uses a little battery; swiping the app away stops it."
+        : "Keeps a quiet “Watching for approvals” notification so Android lets it run. Approvals come with Allow / Deny buttons."));
     }
     // Remote control for debugging (no USB needed): one Claude Code chat may inspect and drive this app.
     if (window.__setRemoteControl) {

@@ -173,6 +173,10 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
+        // An app, not a web page: no pinch or double-tap zoom.
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
         s.setUserAgentString(s.getUserAgentString() + " PiStudioApp/1.0");
 
         web.addJavascriptInterface(new Bridge(), "PiStudioApp");

@@ -6,7 +6,7 @@ import AVFoundation
 
 /// Hosts the interface and gives it `window.PiStudioApp` — the same native bridge the Android app provides
 /// (server address, links, downloads, notifications, dictation, status-bar colour, screenshots, pairing links).
-final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, UNUserNotificationCenterDelegate {
+final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, UNUserNotificationCenterDelegate, UIScrollViewDelegate {
     private var web: WKWebView!
     private let defaults = UserDefaults.standard
     private var pendingLinks: [URL] = []
@@ -42,6 +42,13 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         web.backgroundColor = bg
         web.scrollView.backgroundColor = bg
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        // An app, not a web page: no pinch zoom, no zoom when a text box is tapped, no sideways panning.
+        web.scrollView.delegate = self
+        web.scrollView.minimumZoomScale = 1
+        web.scrollView.maximumZoomScale = 1
+        web.scrollView.bouncesZoom = false
+        web.scrollView.alwaysBounceHorizontal = false
+        web.scrollView.showsHorizontalScrollIndicator = false
         web.navigationDelegate = self
         web.uiDelegate = self
         if #available(iOS 16.4, *) { web.isInspectable = true } // Safari → Develop, for debugging
@@ -64,15 +71,24 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
 
     private func bridgeScript() -> String {
         let server = jsString(defaults.string(forKey: "server") ?? "")
+        let version = jsString(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
+        let watching = ApprovalWatcher.shared.isOn ? "true" : "false"
         return """
         (function () {
           if (window.PiStudioApp) return;
           const post = (m) => window.webkit.messageHandlers.pi.postMessage(m);
           let server = \(server);
+          let watching = \(watching);
           const waits = {}; let n = 0;
           window.__piResolve = (id, v) => { const f = waits[id]; delete waits[id]; if (f) f(v); };
           window.PiStudioApp = {
             platform: () => "ios",
+            appVersion: () => \(version),
+            // Background approval notifications (see ApprovalWatcher.swift); same calls as the Android app.
+            setPushConfig: (urlsJson, token, on) => { watching = !!(on && token); post({ op: "push", urls: String(urlsJson || "[]"), token: String(token || ""), on: !!on }); },
+            isWatching: () => watching,
+            // Install links for TrollStore / AltStore / SideStore (updates).
+            openApp: (u) => post({ op: "openApp", url: String(u) }),
             getServer: () => server || "",
             saveServer: (u) => { server = u || ""; post({ op: "saveServer", url: server }); },
             openExternal: (u) => post({ op: "open", url: String(u) }),
@@ -91,6 +107,11 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let m = message.body as? [String: Any], let op = m["op"] as? String else { return }
         switch op {
+        case "push":
+            let urls = (try? JSONSerialization.jsonObject(with: Data((m["urls"] as? String ?? "[]").utf8))) as? [String] ?? []
+            ApprovalWatcher.shared.configure(urls: urls, token: m["token"] as? String ?? "", on: m["on"] as? Bool ?? false)
+        case "openApp":
+            if let s = m["url"] as? String, let u = URL(string: s), ["apple-magnifier", "altstore", "sidestore"].contains(u.scheme ?? "") { UIApplication.shared.open(u) }
         case "saveServer":
             defaults.set(m["url"] as? String ?? "", forKey: "server")
         case "open":
@@ -183,6 +204,16 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         completionHandler([.banner, .sound])
     }
 
+    // Allow / Deny on an approval notification (works without opening the app).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        let action = response.actionIdentifier
+        if action == "allow" || action == "deny" {
+            ApprovalWatcher.shared.answer(response.notification.request.content.userInfo, decision: action) { DispatchQueue.main.async { completionHandler() } }
+        } else {
+            completionHandler()
+        }
+    }
+
     // MARK: - Dictation (Apple's speech recognizer), reported like Android's: ready / level / partial / final / error
 
     private func startVoice() {
@@ -273,6 +304,10 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         if let url = action.request.url { UIApplication.shared.open(url) }
         return nil
     }
+
+    // MARK: - No zooming or sideways panning
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { if scrollView.contentOffset.x != 0 { scrollView.contentOffset.x = 0 } }
 
     // MARK: - Helpers
 

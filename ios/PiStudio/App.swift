@@ -13,8 +13,12 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         window?.rootViewController = main
         window?.makeKeyAndVisible()
         if let url = launchOptions?[.url] as? URL { main.handleLink(url) }
+        ApprovalWatcher.shared.restart() // background approval notifications, if they're turned on
         return true
     }
+
+    func applicationDidEnterBackground(_ application: UIApplication) { ApprovalWatcher.shared.appDidEnterBackground() }
+    func applicationWillEnterForeground(_ application: UIApplication) { ApprovalWatcher.shared.appWillEnterForeground() }
 
     // Pairing links (pistudio://pair?…) — e.g. from scanning a pairing QR code with the Camera app.
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {

@@ -1109,3 +1109,8 @@ select option:disabled { color: var(--text-3, #5d6b7d); }
 .ws-path::before, .ws-path::after, .outputs .out .p::before, .outputs .out .p::after { content: "\200E"; }
 /* Hints in message boxes stay on one line (cut with …) instead of wrapping into a half-hidden second line. */
 textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* iPhone update choices */
+.update-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: 6px 0; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border-2); background: var(--bg-elev); text-align: left; }
+.update-opt b { color: var(--text); font-size: 14px; }
+.update-opt span { color: var(--muted); font-size: 12.5px; }
+.update-opt:first-of-type { border-color: var(--accent); }
