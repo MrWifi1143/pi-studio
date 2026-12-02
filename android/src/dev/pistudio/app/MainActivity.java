@@ -295,11 +295,15 @@ public class MainActivity extends Activity {
     private void handleLink(Intent intent) {
         Uri u = intent == null ? null : intent.getData();
         if (u == null || !"pistudio".equals(u.getScheme())) return;
-        String js = "window.__piDeepLink&&window.__piDeepLink(" + org.json.JSONObject.quote(u.toString()) + ")";
+        // Home-screen shortcuts (long-press the icon) use pistudio://shortcut/<action>; pairing links pistudio://pair?…
+        boolean shortcut = "shortcut".equals(u.getHost());
+        String fn = shortcut ? "__piShortcut" : "__piDeepLink";
+        String arg = shortcut ? (u.getLastPathSegment() == null ? "" : u.getLastPathSegment()) : u.toString();
+        String js = "window." + fn + "&&window." + fn + "(" + org.json.JSONObject.quote(arg) + ")";
         // The page may still be loading (cold start): try again until the handler exists.
         final int[] tries = {0};
         Runnable r = new Runnable() { public void run() {
-            web.evaluateJavascript("typeof window.__piDeepLink==='function'", (v) -> {
+            web.evaluateJavascript(shortcut ? "typeof window.__piShortcut==='function'&&!!window.S" : "typeof window.__piDeepLink==='function'", (v) -> {
                 if ("true".equals(v)) web.evaluateJavascript(js, null);
                 else if (tries[0]++ < 40) web.postDelayed(this, 250);
             });
@@ -431,6 +435,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isWatching() {
             return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("push_on", false);
+        }
+
+        @JavascriptInterface
+        public void haptic(String kind) { // a light tap on send; confirm / reject when an approval is answered
+            runOnUiThread(() -> {
+                int c = android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    if ("success".equals(kind)) c = android.view.HapticFeedbackConstants.CONFIRM;
+                    else if ("warning".equals(kind)) c = android.view.HapticFeedbackConstants.REJECT;
+                }
+                web.performHapticFeedback(c);
+            });
         }
 
         @JavascriptInterface
