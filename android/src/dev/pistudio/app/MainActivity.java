@@ -211,6 +211,19 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> saveDownload(url, contentDisposition, mimeType));
         loadApp();
         handleLink(getIntent());
+        // Android's Back gesture owns the screen edges. Keep a 200dp band down the middle of each side (the most
+        // Android allows) for the app's own swipes: in from the left for the sidebar, from the right for the panel.
+        // Back still works from the rest of either edge.
+        if (Build.VERSION.SDK_INT >= 29) {
+            web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                float dp = getResources().getDisplayMetrics().density;
+                int vw = r - l, vh = b - t, band = (int) (200 * dp), edge = (int) (36 * dp), top = Math.max(0, (vh - band) / 2);
+                java.util.List<android.graphics.Rect> rects = new java.util.ArrayList<>();
+                rects.add(new android.graphics.Rect(0, top, edge, top + band));
+                rects.add(new android.graphics.Rect(vw - edge, top, vw, top + band));
+                v.setSystemGestureExclusionRects(rects);
+            });
+        }
         NotifyService.sync(this); // keep watching for approvals in the background (if turned on)
     }
 

@@ -438,8 +438,8 @@ function openIosUpdate(version, url) {
     sx = t.clientX; sy = t.clientY; t0 = Date.now();
     if (app.classList.contains("side-open")) mode = "close-side";
     else if (app.classList.contains("panel-open")) mode = "close-panel";
-    else if (sx < 28) mode = "open-side";
-    else if (sx > innerWidth - 28) mode = "open-panel";
+    else if (sx < 36) mode = "open-side";
+    else if (sx > innerWidth - 36) mode = "open-panel";
   }, { passive: true });
   document.addEventListener("touchend", (e) => {
     if (!mode) return;
