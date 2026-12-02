@@ -1752,7 +1752,16 @@ function lanAddresses() {
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) if (a.family === "IPv4" && !a.internal && !/^(docker|br-|veth|virbr|vmnet|tun|tap|wg|proton|nordlynx|tailscale|zt)/.test(name)) out.push({ iface: name, address: a.address });
   }
-  return out;
+  // The home network first: the connection the internet goes through (lowest-metric default route), so phones on
+  // the same Wi-Fi get an address they can reach — not e.g. a direct cable to another PC.
+  const metric = {};
+  try {
+    for (const line of fs.readFileSync("/proc/net/route", "utf8").split("\n").slice(1)) {
+      const [iface, dest, , , , , m] = line.trim().split(/\s+/);
+      if (dest === "00000000" && iface && !(iface in metric && metric[iface] <= +m)) metric[iface] = +m;
+    }
+  } catch {}
+  return out.sort((a, b) => (metric[a.iface] ?? 1e9) - (metric[b.iface] ?? 1e9));
 }
 function tailscaleCmd(args) {
   // Async so the hub never blocks. Works with a normal tailscaled and with the userspace (no-root) socket.
