@@ -1,5 +1,10 @@
 // Colour schemes: a preset plus your own edits, applied as CSS variables before the page draws (no flash).
 // Saved on this device. The editor lives in extras.js.
+// Small stand-ins for browser features older phones lack (iOS 15's WebKit, older Android WebViews). Loaded first.
+(function () {
+  if (window.AbortSignal && !AbortSignal.timeout) AbortSignal.timeout = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException("The operation timed out.", "TimeoutError")), ms); return c.signal; };
+  if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) HTMLFormElement.prototype.requestSubmit = function () { const b = document.createElement("button"); b.type = "submit"; b.hidden = true; this.appendChild(b); b.click(); b.remove(); };
+})();
 (function () {
   const KEY = "pistudio.theme";
   // Every preset lists the same tokens so switching between them never leaves an old colour behind.

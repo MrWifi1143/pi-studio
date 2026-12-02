@@ -486,6 +486,9 @@ details.raw pre { font: 11px/1.5 var(--mono); white-space: pre-wrap; word-break:
 /* ============ phones & narrow windows ============ */
 #scrim { display: none; }
 @media (max-width: 860px) {
+  /* 100vh first for WebViews without dvh (before iOS 15.4); the dvh lines below win where supported. */
+  html, body, #main, #sidebar, #panel { height: 100vh; }
+  #app, #app.no-side, #app.no-panel, #app.no-side.no-panel { height: 100vh; }
   html, body { height: 100dvh; }
   #app, #app.no-side, #app.no-panel, #app.no-side.no-panel { grid-template-columns: minmax(0, 1fr); height: 100dvh; }
   #main { height: 100dvh; }
