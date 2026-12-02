@@ -453,3 +453,14 @@ function openIosUpdate(version, url) {
     mode = null;
   }, { passive: true });
 })();
+
+// ================================================================= home-screen shortcuts (iPhone: long-press the icon)
+window.__piShortcut = (action) => {
+  if (action === "new") return newSession();
+  if (action === "voice") {
+    document.querySelector(".cc-composer")?.closest(".modal-back") && closeAllModals?.(); // back to the main chat
+    const mic = document.querySelector("#composer .mic-btn");
+    $("#input").focus();
+    mic?.click();
+  }
+};

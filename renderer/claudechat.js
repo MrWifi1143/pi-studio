@@ -644,6 +644,7 @@ async function openClaudeChat(item) {
       const answer = async (decision, extra = {}) => {
         card.classList.add("busy");
         const ok = await safe(call, "ccPermission", { key, requestId: rid, decision, ...extra });
+        if (ok) window.PiStudioApp?.haptic?.(decision === "deny" ? "warning" : "success");
         if (!ok) card.classList.remove("busy");
       };
       if (r.tool_name === "AskUserQuestion") {
@@ -770,6 +771,7 @@ async function openClaudeChat(item) {
       ta.value = "";
       ta.style.height = "auto";
       stick = true;
+      window.PiStudioApp?.haptic?.("light");
       await safe(call, "ccSend", { key, text, images });
     }
     sendB.onclick = sendMsg;

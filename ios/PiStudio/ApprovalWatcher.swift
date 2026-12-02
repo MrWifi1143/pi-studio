@@ -69,7 +69,14 @@ final class ApprovalWatcher: NSObject {
         let type = e["type"] as? String ?? ""
         let rid = e["requestId"] as? String ?? ""
         let id = rid.isEmpty ? UUID().uuidString : "approval-\(rid)"
-        if type == "resolved" { center.removeDeliveredNotifications(withIdentifiers: [id]); return }
+        if type == "resolved" {
+            center.getDeliveredNotifications { list in
+                let was = list.contains { $0.request.identifier == id }
+                center.removeDeliveredNotifications(withIdentifiers: [id])
+                if was { DispatchQueue.main.async { self.bumpBadge(-1) } }
+            }
+            return
+        }
         if UIApplication.shared.applicationState == .active { return } // the app shows its own banner while open
         let c = UNMutableNotificationContent()
         c.title = e["title"] as? String ?? "Pi Studio"
@@ -85,7 +92,11 @@ final class ApprovalWatcher: NSObject {
             c.subtitle = e["node"] as? String ?? ""
         } else { return }
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+        if type == "approval" { bumpBadge(1) } // the icon shows how many approvals are waiting
     }
+
+    func bumpBadge(_ by: Int) /* always called on the main thread */ { UIApplication.shared.applicationIconBadgeNumber = max(0, UIApplication.shared.applicationIconBadgeNumber + by) }
+    func clearBadge() { DispatchQueue.main.async { UIApplication.shared.applicationIconBadgeNumber = 0 } }
 
     private func registerCategories() {
         let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.destructive])
@@ -103,7 +114,10 @@ final class ApprovalWatcher: NSObject {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["key": info["key"] ?? "", "requestId": info["requestId"] ?? "", "decision": decision])
-        URLSession.shared.dataTask(with: req) { _, _, _ in done() }.resume()
+        URLSession.shared.dataTask(with: req) { _, _, _ in
+            DispatchQueue.main.async { self.bumpBadge(-1) }
+            done()
+        }.resume()
     }
 
     // MARK: Staying alive in the background (silence on a loop, mixed with other audio so nothing is interrupted)

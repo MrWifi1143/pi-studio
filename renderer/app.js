@@ -1158,6 +1158,7 @@ async function submit() {
   if (images.length) c.images = images;
   if (S.busy) c.streamingBehavior = S.queueMode;
   clearInput();
+  window.PiStudioApp?.haptic?.("light");
   const r = await cmd(c);
   if (!r.success) { input.value = raw; S.files = files; renderAttachments(); autosize(); }
 }

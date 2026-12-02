@@ -14,8 +14,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         window?.makeKeyAndVisible()
         if let url = launchOptions?[.url] as? URL { main.handleLink(url) }
         ApprovalWatcher.shared.restart() // background approval notifications, if they're turned on
+        if let item = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem { main.runShortcut(item.type); return false }
         return true
     }
+
+    // Long-press the app icon: New chat / Dictate.
+    func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        main.runShortcut(shortcutItem.type)
+        completionHandler(true)
+    }
+
+    func applicationDidBecomeActive(_ application: UIApplication) { ApprovalWatcher.shared.clearBadge() }
 
     func applicationDidEnterBackground(_ application: UIApplication) { ApprovalWatcher.shared.appDidEnterBackground() }
     func applicationWillEnterForeground(_ application: UIApplication) { ApprovalWatcher.shared.appWillEnterForeground() }

@@ -1,4 +1,5 @@
 import UIKit
+import ObjectiveC
 import WebKit
 import UserNotifications
 import Speech
@@ -10,6 +11,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
     private var web: WKWebView!
     private let defaults = UserDefaults.standard
     private var pendingLinks: [URL] = []
+    private var bottom: NSLayoutConstraint!
 
     // Dictation
     private let audio = AVAudioEngine()
@@ -49,6 +51,9 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         web.scrollView.bouncesZoom = false
         web.scrollView.alwaysBounceHorizontal = false
         web.scrollView.showsHorizontalScrollIndicator = false
+        web.scrollView.bounces = false          // the page itself never scrolls (its panels do), so no rubber-band
+        web.allowsLinkPreview = false
+        hideKeyboardAccessoryBar()
         web.navigationDelegate = self
         web.uiDelegate = self
         if #available(iOS 16.4, *) { web.isInspectable = true } // Safari → Develop, for debugging
@@ -59,8 +64,12 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
             web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
+        bottom = web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        bottom.isActive = true
+        // Like Android and Claude's app: the page shrinks above the keyboard instead of being pushed up under it.
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
         if let dir = Bundle.main.url(forResource: "ui", withExtension: nil) {
             web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo: dir)
         }
@@ -89,6 +98,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
             isWatching: () => watching,
             // Install links for TrollStore / AltStore / SideStore (updates).
             openApp: (u) => post({ op: "openApp", url: String(u) }),
+            haptic: (kind) => post({ op: "haptic", kind: String(kind || "light") }),
             getServer: () => server || "",
             saveServer: (u) => { server = u || ""; post({ op: "saveServer", url: server }); },
             openExternal: (u) => post({ op: "open", url: String(u) }),
@@ -110,6 +120,12 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
         case "push":
             let urls = (try? JSONSerialization.jsonObject(with: Data((m["urls"] as? String ?? "[]").utf8))) as? [String] ?? []
             ApprovalWatcher.shared.configure(urls: urls, token: m["token"] as? String ?? "", on: m["on"] as? Bool ?? false)
+        case "haptic":
+            switch m["kind"] as? String {
+            case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case "warning": UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
         case "openApp":
             if let s = m["url"] as? String, let u = URL(string: s), ["apple-magnifier", "altstore", "sidestore"].contains(u.scheme ?? "") { UIApplication.shared.open(u) }
         case "saveServer":
@@ -136,6 +152,20 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
             }
         default: break
         }
+    }
+
+    // MARK: - Home-screen shortcuts (long-press the app icon)
+
+    func runShortcut(_ type: String) {
+        let action = type.components(separatedBy: ".").last ?? type
+        func send(tries: Int) {
+            guard isViewLoaded, web != nil else { if tries < 40 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { send(tries: tries + 1) } }; return }
+            web.evaluateJavaScript("typeof window.__piShortcut === 'function' && !!window.S") { ready, _ in
+                if (ready as? Bool) == true { self.js("window.__piShortcut(\(self.jsString(action)))") }
+                else if tries < 40 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { send(tries: tries + 1) } }
+            }
+        }
+        send(tries: 0)
     }
 
     // MARK: - Pairing links
@@ -307,7 +337,33 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
 
     // MARK: - No zooming or sideways panning
 
-    func scrollViewDidScroll(_ scrollView: UIScrollView) { if scrollView.contentOffset.x != 0 { scrollView.contentOffset.x = 0 } }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { if scrollView.contentOffset != .zero { scrollView.contentOffset = .zero } }
+
+    @objc private func keyboardChanged(_ n: Notification) {
+        let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+        let hiding = n.name == UIResponder.keyboardWillHideNotification
+        let overlap = hiding ? 0 : max(0, view.bounds.maxY - view.convert(end, from: nil).minY - view.safeAreaInsets.bottom)
+        let duration = n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        bottom.constant = -overlap
+        UIView.animate(withDuration: duration) { self.view.layoutIfNeeded() }
+    }
+
+    /// The "^ v Done" bar WebKit puts above the keyboard: native apps don't have it.
+    private func hideKeyboardAccessoryBar() {
+        guard let content = web.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
+        let base: AnyClass = type(of: content)
+        let name = "\(NSStringFromClass(base))_NoAccessoryBar"
+        var cls: AnyClass? = NSClassFromString(name)
+        if cls == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let block: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            if let m = class_getInstanceMethod(UIView.self, #selector(getter: UIResponder.inputAccessoryView)) {
+                class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(block), method_getTypeEncoding(m))
+            }
+            objc_registerClassPair(made)
+            cls = made
+        }
+        if let cls { object_setClass(content, cls) }
+    }
 
     // MARK: - Helpers
 
