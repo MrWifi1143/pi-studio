@@ -32,7 +32,7 @@ jobs:
       - name: Package the .ipa
         run: |
           cd ios
-          VERSION=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.+)".*/\1/')
+          VERSION=$(grep -m1 -E '^ *MARKETING_VERSION:' project.yml | sed -E 's/.*"(.+)".*/\1/')
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/PiStudio.app Payload/
           zip -qry "PiStudio-$VERSION.ipa" Payload
           echo "IPA=ios/PiStudio-$VERSION.ipa" >> "$GITHUB_ENV"
