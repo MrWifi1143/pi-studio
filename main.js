@@ -2014,6 +2014,30 @@ function createWindow() {
   win.on("closed", () => transports.delete(t));
 }
 
+// Local mode (no server): if the Pi Studio agent runs on this same PC, connect it without a pairing step. It's
+// the same user, so we can ask the agent's private socket for a code — Computers, Claude Code and Notes then just work.
+async function autoPairLocalAgent() {
+  if (HEADLESS) return; // a server in Docker can't see this PC's agent socket
+  try {
+    if (nodesCfg().some((n) => /^http:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(n.url))) return;
+    const dir = process.env.PI_NODE_DIR || path.join(os.homedir(), ".config", "pi-node");
+    let sock = path.join(dir, "control.sock");
+    if (sock.length >= 100) sock = path.join(os.tmpdir(), `pi-node-${crypto.createHash("sha256").update(dir).digest("hex").slice(0, 10)}.sock`);
+    if (!fs.existsSync(sock)) return;
+    const reply = await new Promise((resolve, reject) => {
+      const c = require("net").connect(sock, () => c.write("pair"));
+      let buf = "";
+      c.on("data", (d) => (buf += d));
+      c.on("end", () => resolve(buf));
+      c.on("error", reject);
+      setTimeout(() => { c.destroy(); reject(new Error("no answer")); }, 5000);
+    });
+    const code = (reply.match(/\b(\d{6})\b/) || [])[1];
+    if (!code) return;
+    const n = await api.nodeAdd({ address: "127.0.0.1", code });
+    console.log(`Connected this PC's Pi Studio agent ("${n.name}").`);
+  } catch (e) { console.log(`(this PC's agent wasn't connected: ${e.message})`); }
+}
 // A computer's address can change (moved networks); keep Pi's model routes (models.json) on its current one.
 function healNodeUrls() {
   try {
@@ -2034,6 +2058,8 @@ app.whenReady().then(async () => {
   checkHealth();
   setInterval(checkHealth, 30e3);
   setInterval(() => checkNodeAddresses().catch(() => {}), 20e3);
+  autoPairLocalAgent();
+  setInterval(autoPairLocalAgent, 120e3); // e.g. the agent was installed after the app started
   if (HEADLESS) return startHeadless();
   createWindow();
   win.webContents.once("did-finish-load", () => { for (const a of agents.values()) a.start(); });

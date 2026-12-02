@@ -2,6 +2,42 @@
 
 A Claude-app-style frontend for the [Pi coding agent](https://pi.dev): chat with Claude, ChatGPT and your own local models, run coding agents on your PCs, and pick everything up from your phone. Made for personal use at home.
 
+## Quick start: no server needed
+
+**On a Linux PC:** paste this into a terminal.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MrWifi1143/pi-studio/main/install.sh | bash
+```
+
+It does four things:
+- installs the app;
+- adds **Pi Studio** to your app menu;
+- sets the app to run everything on this PC;
+- installs the small Pi Studio agent, if you have Node.js 18+, which adds Computers, Claude Code chats and Notes.
+
+Run it again any time to update.
+
+Then open **Pi Studio** and connect a model:
+- **Claude:** sign in with Claude Pro/Max, or paste an API key.
+- **Local models:** use one running on this PC (Ollama, LM Studio, llama.cpp… are found automatically).
+
+That's it: Agents, Roundtable, the security levels, Notes, themes and the rest all run on this one PC. This PC appears under **Computers** by itself, with no pairing.
+
+<details><summary>Installing by hand instead</summary>
+
+1. Download `PiStudio-*.AppImage` from [Releases](../../releases).
+2. Make it executable (`chmod +x PiStudio-*.AppImage`) and open it.
+3. When it asks for a server, click **Run Pi on this computer instead (no server)**.
+4. Optionally, install the PC agent (step 2 under Setup). The app connects to it automatically.
+</details>
+
+**On an Android phone:**
+- **Without any computer:** install `PiStudio-*.apk` from [Releases](../../releases) and choose **This phone**. Chats go straight to Claude, OpenAI or OpenRouter with API keys saved on the phone.
+- **Through the PC:** turn on **Models & connections → Remote access** in the PC app, then pair the phone to that PC. You get everything the PC has, at home or (with Tailscale) anywhere.
+
+The always-on server below is only needed if you want things to keep running while your PC is off.
+
 ## What it does
 
 - **One app on phone and PC.** An Android app and a Linux desktop app (AppImage), both talking to a small server that runs in Docker at home.
@@ -93,6 +129,7 @@ node ~/.local/share/pi-node/agent.js pair       # prints a pairing code
 docker exec pi-studio node server.js add-computer <pc-ip> <code> "Gaming PC"
 ```
 
+- **Network access:** the installer sets the agent to listen on this PC only (`"bind": "127.0.0.1"` in `~/.config/pi-node/config.json`). For a server to reach it, change that to `"0.0.0.0"` and run `systemctl --user restart pi-node`.
 - **Firewall:** allow port 8766 from the server only.
 - **Fixed address:** give the PC one with a DHCP reservation in the router.
 - **Moving networks:** if the PC moves between networks, Computers → ⋯ → **Change address** accepts several addresses (`192.168.1.20, 192.168.1.30`), and the server uses whichever one answers.

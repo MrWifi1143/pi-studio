@@ -1,7 +1,7 @@
 # Dependencies and build output
 node_modules/
 dist-desktop/
-android/.sdk/
+android/.sdk
 android/build/
 android/dist/*
 !android/dist/.gitkeep
@@ -20,3 +20,5 @@ deploy/server/.env
 
 # Build stamp (written by scripts/release.sh)
 renderer/build.js
+npm-ci.log
+electron-build.log
