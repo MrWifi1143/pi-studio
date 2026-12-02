@@ -1125,11 +1125,17 @@ textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: el
   .side-nav .nav-item { padding: 7px 12px; }
 }
 
-/* ---- "crt" theme effect (Pip-Boy presets): phosphor glow + faint scanlines. Purely visual; taps pass through. ---- */
-html[data-fx="crt"] body { text-shadow: 0 0 6px rgba(var(--accent-rgb), .35); letter-spacing: .01em; }
-html[data-fx="crt"] body::after {
-  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .18) 0, rgba(0, 0, 0, .18) 1px, transparent 1px, transparent 3px);
-  box-shadow: inset 0 0 90px rgba(0, 0, 0, .55); /* darker towards the screen edges, like a curved tube */
+/* ---- "crt" theme effect (Pip-Boy presets) ----
+   PC: phosphor glow on text + scanlines and a vignette layered over everything (taps pass through).
+   Phones: Android's and iPhone's in-app browsers can stop drawing altogether under a full-screen see-through layer
+   and a glow on every letter of a long chat, so there the scanlines are drawn into the main backgrounds instead. */
+html[data-fx="crt"] { --scanlines: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .18) 0, rgba(0, 0, 0, .18) 1px, transparent 1px, transparent 3px); }
+html[data-fx="crt"] body { letter-spacing: .01em; }
+@media (pointer: fine) {
+  html[data-fx="crt"] body { text-shadow: 0 0 6px rgba(var(--accent-rgb), .35); }
+  html[data-fx="crt"] body::after { content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; background: var(--scanlines); box-shadow: inset 0 0 90px rgba(0, 0, 0, .55); }
+  html[data-fx="crt"] .md pre, html[data-fx="crt"] code, html[data-fx="crt"] .xterm { text-shadow: 0 0 5px rgba(var(--accent-rgb), .4); }
 }
-html[data-fx="crt"] .md pre, html[data-fx="crt"] code, html[data-fx="crt"] .xterm { text-shadow: 0 0 5px rgba(var(--accent-rgb), .4); }
+@media (pointer: coarse) {
+  html[data-fx="crt"] #main, html[data-fx="crt"] #sidebar, html[data-fx="crt"] #panel, html[data-fx="crt"] .modal { background-image: var(--scanlines); }
+}
