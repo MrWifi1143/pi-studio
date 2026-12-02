@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Pi Studio</title>
+<style>
+  :root { --bg: #08101b; --elev: #0f1c2d; --border: #22405f; --text: #e0e6ee; --muted: #7a8ea6; --accent: #4eb7dd; --electric: #38bdff; --moon: #b2e7f5; --source: #2f6ea2; --danger: #ff8f86; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(700px 420px at 50% -80px, rgba(78,183,221,.16), transparent 70%), var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 28px 22px; max-width: 420px; margin: 0 auto; gap: 14px; }
+  .moon { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 6px; background: radial-gradient(circle at 38% 34%, #eafaff, var(--moon) 30%, var(--accent) 70%, var(--source)); box-shadow: 0 0 60px rgba(78,183,221,.45); }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; text-align: center; }
+  p { margin: 0; color: #b8c6d6; text-align: center; }
+  label { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  input { width: 100%; background: var(--elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px; color: var(--text); font: 15px ui-monospace, monospace; outline: none; }
+  input:focus { border-color: var(--electric); box-shadow: 0 0 0 3px rgba(56,189,255,.15); }
+  button { padding: 14px; border: 0; border-radius: 12px; background: var(--source); color: #fff; font: 600 15px system-ui, sans-serif; }
+  button:disabled { opacity: .6; }
+  .err { color: var(--danger); min-height: 1.4em; text-align: center; font-size: 14px; }
+  .hint { font-size: 13px; color: var(--muted); text-align: left; background: rgba(15,28,45,.7); border: 1px solid #172a41; border-radius: 12px; padding: 12px 14px; }
+  .hint b { color: #b8c6d6; font-weight: 500; }
+  code { color: var(--moon); }
+</style>
+</head>
+<body>
+<main>
+  <div class="moon"></div>
+  <h1>Pi Studio</h1>
+  <p>Connect to the computer running Pi Studio.</p>
+  <label for="url">Server address</label>
+  <input id="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:8765" />
+  <button id="go">Connect</button>
+  <div class="err" id="err"></div>
+  <div class="hint">
+    Use the address shown in Pi Studio under <b>Models &amp; connections → Remote access</b>, e.g. <code>https://pi-studio.yourtailnet.ts.net</code> (with Tailscale on) or a home-network address like <code>http://192.168.1.20:8765</code>.
+  </div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const input = document.getElementById("url"), err = document.getElementById("err"), go = document.getElementById("go");
+  input.value = q.get("server") || "";
+  if (q.get("error")) err.textContent = "Couldn't reach the server: " + q.get("error");
+
+  function normalize(v) {
+    v = v.trim().replace(/\/+$/, "");
+    if (!v) return "";
+    if (!/^https?:\/\//i.test(v)) v = "http://" + v;
+    return v;
+  }
+  async function connect() {
+    const url = normalize(input.value);
+    if (!url) { err.textContent = "Type the address shown in Pi Studio."; return; }
+    err.textContent = "";
+    go.disabled = true; go.textContent = "Checking…";
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 25000);
+      const r = await fetch(url + "/api/ping", { signal: ac.signal });
+      clearTimeout(t);
+      const j = await r.json();
+      if (j.app !== "pi-studio") throw new Error("that address isn't a Pi Studio server");
+      window.PiStudioApp ? window.PiStudioApp.saveServer(url) : (location.href = url);
+    } catch (e) {
+      err.textContent = e.name === "AbortError" ? "No answer from " + url + ". Is remote access on, and is your phone on the same network (or Tailscale)?" : "Couldn't connect: " + e.message;
+      go.disabled = false; go.textContent = "Connect";
+    }
+  }
+  go.onclick = connect;
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+</script>
+</body>
+</html>

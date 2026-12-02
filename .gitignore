@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+dist-desktop/
+android/.sdk/
+android/build/
+android/dist/*
+!android/dist/.gitkeep
+android/PiStudio.apk
+android/assets/ui/
+
+# Secrets: never commit these (back up the keystore separately; the APK can't be updated without it)
+*.keystore
+*.jks
+.env
+deploy/server/.env
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+
+# Build stamp (written by scripts/release.sh)
+renderer/build.js

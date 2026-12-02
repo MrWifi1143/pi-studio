@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#08101b" />
+  <script src="theme.js"></script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: file: blob: http: https:; media-src 'self' blob: http: https:; connect-src 'self' ws: wss: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:" />
+  <title>Pi Studio</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ============ LEFT SIDEBAR ============ -->
+    <aside id="sidebar">
+      <div class="side-top drag">
+        <div class="brand"><span class="brand-mark">π</span><span class="brand-name">Pi Studio</span></div>
+        <button class="icon-btn no-drag" id="btn-collapse-side" title="Hide sidebar">
+          <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.5"/><path d="M8 4v12"/></svg>
+        </button>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-item" id="nav-new"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>New session</button>
+        <button class="nav-item" id="nav-search"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg>Search</button>
+        <button class="nav-item" id="nav-connections"><svg viewBox="0 0 20 20"><path d="M7.5 12.5 12.5 7.5M8.5 5.5l1.3-1.3a3.2 3.2 0 0 1 4.5 4.5L13 10M11.5 14.5l-1.3 1.3a3.2 3.2 0 0 1-4.5-4.5L7 10"/></svg>Models &amp; connections</button>
+        <button class="nav-item" id="nav-computers"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="9.5" rx="1.5"/><path d="M7.5 16.5h5M10 13.5v3"/></svg>Computers</button>
+        <button class="nav-item" id="nav-commands"><svg viewBox="0 0 20 20"><path d="M7 4 5 16M15 4l-2 12M4 8h13M3 12h13"/></svg>Skills &amp; commands</button>
+        <button class="nav-item" id="nav-fork"><svg viewBox="0 0 20 20"><circle cx="6" cy="4.5" r="1.8"/><circle cx="14" cy="4.5" r="1.8"/><circle cx="10" cy="15.5" r="1.8"/><path d="M6 6.3v1.4a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3V6.3M10 10.7v3"/></svg>Fork from a message</button>
+      </nav>
+
+      <div class="side-search hidden" id="side-search">
+        <input id="session-filter" placeholder="Filter sessions…" spellcheck="false" />
+      </div>
+
+      <div class="recents-head row-head">Agents<button class="mini-btn" id="btn-add-agent" title="Add an agent"><svg viewBox="0 0 20 20"><path d="M10 5v10M5 10h10"/></svg></button></div>
+      <div id="agent-list" class="agent-list"></div>
+
+      <div class="recents-head row-head">Recents
+        <button id="helpers-tab" class="helpers-tab hidden" title="Chats Claude used when a local chat asked it for help">Helpers</button>
+        <select id="recent-filter" class="recent-filter" title="Show">
+          <option value="all">All</option>
+          <option value="cc">Claude Code</option>
+          <option value="pi">Pi agents</option>
+          <option value="phone">Direct chats</option>
+          <option value="agent">This agent</option>
+          <option value="helpers">Claude helpers</option>
+        </select>
+      </div>
+      <div id="session-list" class="session-list"></div>
+
+      <button class="workspace-chip" id="workspace-chip" title="Change working folder">
+        <span class="ws-icon"><svg viewBox="0 0 20 20"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H8l1.5 2h6A1.5 1.5 0 0 1 17 8.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg></span>
+        <span class="ws-text"><span class="ws-name" id="ws-name">—</span><span class="ws-path" id="ws-path"></span></span>
+        <svg class="chev" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg>
+      </button>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <main id="main">
+      <header id="topbar" class="drag">
+        <button class="icon-btn no-drag hidden" id="btn-expand-side" title="Show sidebar">
+          <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.5"/><path d="M8 4v12"/></svg>
+        </button>
+        <button class="session-title no-drag" id="session-title-btn">
+          <span id="session-title">New session</span>
+          <svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg>
+        </button>
+        <div class="topbar-spacer"></div>
+        <button class="icon-btn no-drag" id="btn-export" title="Export session to HTML">
+          <svg viewBox="0 0 20 20"><path d="M10 3v10M6 7l4-4 4 4M4 13v2.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
+        </button>
+        <button class="icon-btn no-drag active" id="btn-toggle-panel" title="Toggle details panel">
+          <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.5"/><path d="M12 4v12"/></svg>
+        </button>
+        <div class="win-controls no-drag">
+          <button id="win-min" title="Minimize"><svg viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
+          <button id="win-max" title="Maximize"><svg viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="1.5"/></svg></button>
+          <button id="win-close" class="close" title="Close"><svg viewBox="0 0 20 20"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
+        </div>
+      </header>
+
+      <div id="scroller">
+        <div id="transcript"></div>
+        <div id="welcome" class="welcome hidden"></div>
+      </div>
+
+      <div id="ccview" class="hidden"></div>
+
+      <div id="composer-wrap">
+        <div id="banners"></div>
+        <div id="widgets-above" class="widgets"></div>
+        <div id="queue" class="queue hidden"></div>
+        <div id="composer">
+          <div id="attachments" class="attachments hidden"></div>
+          <div class="composer-row">
+            <button class="icon-btn" id="btn-attach" title="Attach files or pictures">
+              <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>
+            </button>
+            <textarea id="input" rows="1" placeholder="Ask Pi anything — / for commands, ! to run a shell command" spellcheck="false"></textarea>
+            <button id="btn-send" class="send-btn" title="Send (Enter)">
+              <svg class="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></svg>
+              <svg class="i-stop" viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/></svg>
+            </button>
+          </div>
+          <div id="slash-menu" class="popover slash-menu hidden"></div>
+          <div id="roundtable-bar" class="roundtable-bar hidden"></div>
+        </div>
+        <div id="widgets-below" class="widgets"></div>
+        <div class="composer-meta">
+          <button class="meta-btn rt-btn" id="roundtable-btn" title="Roundtable: several models answer in turn and see each other's replies">
+            <svg viewBox="0 0 20 20"><circle cx="10" cy="5" r="2"/><circle cx="4.5" cy="13.5" r="2"/><circle cx="15.5" cy="13.5" r="2"/><path d="M8.3 6.3 5.8 11.6M11.7 6.3l2.5 5.3M6.7 14h6.6"/></svg>
+            <span id="roundtable-label">Roundtable</span>
+          </button>
+          <span id="queue-mode-wrap" class="hidden">
+            While running, Enter sends as
+            <button class="pill" id="queue-mode">steer</button>
+          </span>
+          <div class="meta-spacer"></div>
+          <span id="ext-status" class="ext-status"></span>
+          <button class="meta-btn sec-btn hidden" id="sec-btn" title="What this chat's tools can touch"><span id="sec-label">Sandboxed</span></button>
+          <button class="meta-btn" id="model-btn" title="Choose model"><span id="model-name">No model</span></button>
+          <button class="meta-btn dim" id="thinking-btn" title="Thinking level"><span id="thinking-level">off</span></button>
+          <span id="run-indicator" class="run-indicator" title="Idle"></span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ============ RIGHT PANEL ============ -->
+    <aside id="panel">
+      <section class="panel-sec">
+        <div class="panel-h">Environment</div>
+        <div class="kv"><span>Folder</span><span id="env-folder" class="mono ellip"></span></div>
+        <div class="kv"><span>Pi</span><span id="env-version" class="mono"></span></div>
+        <div class="kv"><span>Model</span><span id="env-model" class="mono ellip"></span></div>
+      </section>
+
+      <section class="panel-sec">
+        <div class="panel-h">Context</div>
+        <div class="ctx-line"><span id="ctx-pct">—</span><span id="ctx-tokens" class="muted"></span></div>
+        <div class="ctx-bar"><div id="ctx-fill"></div></div>
+        <div class="legend">
+          <div class="lg"><i style="--c:var(--accent)"></i>Input<span id="tk-input"></span></div>
+          <div class="lg"><i style="--c:var(--electric-2)"></i>Output<span id="tk-output"></span></div>
+          <div class="lg"><i style="--c:var(--teal)"></i>Cache read<span id="tk-cread"></span></div>
+          <div class="lg"><i style="--c:var(--amber)"></i>Cache write<span id="tk-cwrite"></span></div>
+          <div class="lg total"><i style="--c:transparent"></i>Session cost<span id="tk-cost"></span></div>
+        </div>
+        <div class="stat-grid">
+          <div><b id="st-user">0</b><span>prompts</span></div>
+          <div><b id="st-assist">0</b><span>replies</span></div>
+          <div><b id="st-tools">0</b><span>tool calls</span></div>
+        </div>
+        <button class="ghost-btn" id="btn-compact">Compact context now</button>
+      </section>
+
+      <section class="panel-sec" id="limits-sec">
+        <div class="panel-h">Usage limits</div>
+        <div id="limits" class="small muted">Limits appear after the first reply from a provider that reports them.</div>
+      </section>
+
+      <section class="panel-sec">
+        <div class="panel-h">Session</div>
+        <label class="toggle-row">Auto-compact<input type="checkbox" id="opt-autocompact" /><span class="switch"></span></label>
+        <label class="toggle-row">Auto-retry on errors<input type="checkbox" id="opt-autoretry" checked /><span class="switch"></span></label>
+        <label class="toggle-row">Playful status words<input type="checkbox" id="opt-flavor" /><span class="switch"></span></label>
+        <div class="kv sel"><span>Steering</span>
+          <select id="opt-steering"><option value="one-at-a-time">one at a time</option><option value="all">all at once</option></select></div>
+        <div class="kv sel"><span>Follow-ups</span>
+          <select id="opt-followup"><option value="one-at-a-time">one at a time</option><option value="all">all at once</option></select></div>
+      </section>
+
+      <section class="panel-sec">
+        <div class="panel-h">Appearance</div>
+        <button class="small-btn wide" id="btn-theme">Colour scheme…</button>
+      </section>
+
+      <section class="panel-sec" id="ext-sec">
+        <div class="panel-h">Extensions</div>
+        <div id="ext-statuses" class="muted small">No extension status yet.</div>
+      </section>
+
+      <section class="panel-sec">
+        <div class="panel-h">Outputs</div>
+        <div id="outputs" class="outputs muted small">Files Pi writes or edits show up here.</div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="scrim"></div>
+  <div id="modal-root"></div>
+  <div id="toasts"></div>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="../node_modules/marked/lib/marked.umd.js"></script>
+  <script src="../node_modules/dompurify/dist/purify.min.js"></script>
+  <script src="../node_modules/qrcode-generator/dist/qrcode.js"></script>
+  <script src="build.js"></script>
+  <script src="bridge-app.js"></script>
+  <script src="bridge-web.js"></script>
+  <script src="app.js"></script>
+  <script src="computers.js"></script>
+  <script src="claudechat.js"></script>
+  <script src="modelpicker.js"></script>
+  <script src="emoji-data.js"></script>
+  <script src="extras.js"></script>
+</body>
+</html>

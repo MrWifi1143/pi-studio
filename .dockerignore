@@ -1,0 +1,9 @@
+node_modules
+android/.sdk
+android/build
+android/*.keystore
+android/PiStudio.apk
+deploy/server/data
+deploy/server/tailscale-state
+deploy/server/.env
+*.log
