@@ -22,3 +22,10 @@ deploy/server/.env
 renderer/build.js
 npm-ci.log
 electron-build.log
+
+# iPhone build output (the project is generated from ios/project.yml)
+ios/PiStudio/ui/
+ios/*.xcodeproj/
+ios/build/
+ios/Payload/
+*.ipa

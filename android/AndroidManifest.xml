@@ -32,6 +32,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Pairing links from a pairing QR code: pistudio://pair?c=123456&u=<server address> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pistudio" android:host="pair" />
+            </intent-filter>
         </activity>
         <service android:name=".NotifyService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".ActionReceiver" android:exported="false" />

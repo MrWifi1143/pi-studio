@@ -32,9 +32,24 @@ That's it: Agents, Roundtable, the security levels, Notes, themes and the rest a
 4. Optionally, install the PC agent (step 2 under Setup). The app connects to it automatically.
 </details>
 
-**On an Android phone:**
-- **Without any computer:** install `PiStudio-*.apk` from [Releases](../../releases) and choose **This phone**. Chats go straight to Claude, OpenAI or OpenRouter with API keys saved on the phone.
-- **Through the PC:** turn on **Models & connections → Remote access** in the PC app, then pair the phone to that PC. You get everything the PC has, at home or (with Tailscale) anywhere.
+**On an Android phone:** install `PiStudio-*.apk` from [Releases](../../releases).
+
+**On an iPhone:** install `PiStudio-*.ipa` from [Releases](../../releases) with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). These sign it with your own (free) Apple ID.
+- **Re-sign every 7 days.** Free Apple IDs need the app refreshed in AltStore/SideStore weekly, or it stops opening; it can do this automatically.
+- **Developer Mode:** on iOS 16 and later, turn on **Settings → Privacy & Security → Developer Mode** the first time.
+- **Notifications only while open:** approval notifications arrive while the app is open. iOS doesn't let sideloaded apps check in the background.
+
+**Using the phone:**
+- **Without any computer:** choose **This phone**. Chats go straight to Claude, OpenAI or OpenRouter with API keys saved on the phone.
+- **With your PC:** turn on **Models & connections → Remote access** in the PC app, then **pair the phone** (below). You get everything the PC has, at home or (with Tailscale) anywhere.
+
+**Pairing a phone:**
+1. On a device that's already set up (the PC app, or a phone that's already paired), open **Models & connections** and press **Pair a device**. It's under **Remote access** in the PC app, or **Server** on a paired phone.
+2. A code and a QR code pop up.
+3. Point the new phone's **camera** at the QR code, tap the link, and choose **Open in Pi Studio**. It connects by itself.
+4. The pop-up on the other device shows **✓ Connected**.
+
+Or type the address and the code in the new phone's **Server** screen. No app on that phone? **Use in this browser** works too; on iPhone, Safari can then **Add to Home Screen**.
 
 The always-on server below is only needed if you want things to keep running while your PC is off.
 

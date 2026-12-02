@@ -1078,3 +1078,13 @@ select option:disabled { color: var(--text-3, #5d6b7d); }
 .modal textarea.notes-edit { flex: 1; min-height: 50vh; font: 13px/1.6 var(--mono); }
 .notes-setup-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; }
 .notes-setup-row select { background: var(--bg-app); border: 1px solid var(--border-2); border-radius: 8px; padding: 7px 9px; color: var(--text); }
+
+/* ---- Pair a new device ---- */
+.modal.pair-modal { width: min(400px, 94vw); text-align: center; }
+.pair-qr { width: 220px; margin: 12px auto 6px; padding: 10px; background: #fff; border-radius: 14px; line-height: 0; transition: opacity .3s; }
+.pair-qr svg { width: 100%; height: auto; }
+.pair-qr.dim { opacity: .25; }
+.pair-code.big { font: 600 34px/1.2 var(--mono); letter-spacing: .12em; color: var(--electric-2); margin: 6px 0 2px; }
+.pair-done { margin: 8px 0; padding: 9px; border-radius: 10px; background: rgba(var(--accent-rgb), .12); color: var(--ok); font-weight: 600; }
+.pair-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; text-align: left; color: var(--text-2); font-size: 13px; }
+.pair-modal .actions { justify-content: space-between; }

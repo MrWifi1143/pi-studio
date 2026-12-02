@@ -95,6 +95,9 @@
     o.querySelector(".sub").textContent = message || `Enter the 6-digit pairing code for ${location.host}.`;
     const dev = o.querySelector(".dev");
     dev.value = /Android/i.test(navigator.userAgent) ? "Android phone" : /iPhone|iPad/i.test(navigator.userAgent) ? "iPhone" : "Browser";
+    // Opened from a pairing QR ("/#pair=123456"): fill the code in and pair straight away.
+    const fromQr = (location.hash.match(/^#pair=(\d{6})$/) || [])[1];
+    if (fromQr) { o.querySelector(".code").value = fromQr; history.replaceState(null, "", location.pathname); setTimeout(() => o.querySelector("form").requestSubmit(), 50); }
     o.querySelector("form").onsubmit = async (e) => {
       e.preventDefault();
       const err = o.querySelector(".err");

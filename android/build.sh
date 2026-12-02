@@ -8,15 +8,8 @@ JAR=$SDK/platforms/android-35/android.jar
 [ -x "$BT/aapt2" ] || { echo "Android build tools missing in android/.sdk (see README)"; exit 1; }
 rm -rf build && mkdir -p build/classes build/dex build/gen dist
 
-# Bundle the interface into the app (so it opens instantly and works without a server).
-UI=assets/ui
-rm -rf "$UI" && mkdir -p "$UI/vendor"
-cp ../renderer/*.js ../renderer/*.css ../renderer/*.png ../renderer/*.webmanifest "$UI/"
-cp ../node_modules/marked/lib/marked.umd.js ../node_modules/dompurify/dist/purify.min.js \
-   ../node_modules/@xterm/xterm/lib/xterm.js ../node_modules/@xterm/xterm/css/xterm.css \
-   ../node_modules/@xterm/addon-web-links/lib/addon-web-links.js ../node_modules/qrcode-generator/dist/qrcode.js "$UI/vendor/"
-# Point vendor paths at the bundled copies and drop the desktop CSP (file:// pages can't use 'self').
-sed -E -e 's#\.\./node_modules/[^"]*/([^/"]+\.(js|css))#vendor/\1#g' -e '/Content-Security-Policy/,/\/>/d' ../renderer/index.html > "$UI/index.html"
+# Bundle the interface into the app (shared with the iPhone app: scripts/bundle-ui.sh).
+../scripts/bundle-ui.sh "$PWD/assets/ui"
 
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml -A assets build/res.zip \

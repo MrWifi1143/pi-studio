@@ -206,6 +206,7 @@ public class MainActivity extends Activity {
         // Files from the file explorer download into the phone's Downloads folder.
         web.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> saveDownload(url, contentDisposition, mimeType));
         loadApp();
+        handleLink(getIntent());
         NotifyService.sync(this); // keep watching for approvals in the background (if turned on)
     }
 
@@ -282,6 +283,24 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    // Pairing link (pistudio://pair?…): hand it to the page, which pairs with the server in it.
+    @Override
+    protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleLink(intent); }
+    private void handleLink(Intent intent) {
+        Uri u = intent == null ? null : intent.getData();
+        if (u == null || !"pistudio".equals(u.getScheme())) return;
+        String js = "window.__piDeepLink&&window.__piDeepLink(" + org.json.JSONObject.quote(u.toString()) + ")";
+        // The page may still be loading (cold start): try again until the handler exists.
+        final int[] tries = {0};
+        Runnable r = new Runnable() { public void run() {
+            web.evaluateJavascript("typeof window.__piDeepLink==='function'", (v) -> {
+                if ("true".equals(v)) web.evaluateJavascript(js, null);
+                else if (tries[0]++ < 40) web.postDelayed(this, 250);
+            });
+        } };
+        web.post(r);
     }
 
     private void loadApp() {

@@ -1807,6 +1807,8 @@ function startRemote() {
   const server = http.createServer(async (req, res) => {
     // File transfers first: their own preflight answer allows PUT (uploads from the phone app are cross-origin).
     if (req.url.startsWith("/xfer/")) return xferHandler(req, res);
+    // Pairing by QR: the camera opens this page, which hands the code (and this server's addresses) to the app.
+    if (req.method === "GET" && /^\/pair(\?|$)/.test(req.url)) return pairPage(req, res);
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "content-type": "application/json" };
     if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
     // App updates: the release script puts builds + latest.json in DATA_DIR/releases.
@@ -1883,6 +1885,38 @@ function startRemote() {
   server.listen(cfg.port, bind, () => remoteStatus().then((st) => broadcast("remote", st)));
   remote.server = server;
   remote.wss = wss;
+}
+// Every address a new device might reach this server at: the one the QR used first, then the configured ones.
+async function pairUrls(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || (req.socket.encrypted ? "https" : "http")).split(",")[0];
+  const here = req.headers.host ? `${proto}://${req.headers.host}` : null;
+  const st = await remoteStatus().catch(() => ({}));
+  const all = [here, ...(process.env.PI_STUDIO_URLS || "").split(",").map((u) => u.trim()), ...(HEADLESS ? [] : (st.urls || []).filter((u) => !/127\.0\.0\.1/.test(u))), st.tailscaleUrl];
+  return [...new Set(all.filter((u) => /^https?:\/\//.test(u || "")).map((u) => u.replace(/\/+$/, "")))];
+}
+async function pairPage(req, res) {
+  const code = (new URL(req.url, "http://x").searchParams.get("c") || "").replace(/\D/g, "").slice(0, 6);
+  const urls = await pairUrls(req);
+  const q = `c=${code}${urls.map((u) => `&u=${encodeURIComponent(u)}`).join("")}`;
+  let apk = null;
+  try { const v = JSON.parse(fs.readFileSync(path.join(RELEASES, "latest.json"), "utf8")); if (v.android?.file) apk = `/releases/${v.android.file}`; } catch {}
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pair with Pi Studio</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#08101b;color:#e0e6ee;font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{width:min(380px,92vw);text-align:center}.moon{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b2e7f5,#4eb7dd 55%,#2f6ea2);box-shadow:0 0 24px rgba(78,183,221,.45)}
+h1{font-size:21px;margin:0 0 6px}.code{font:600 30px/1 ui-monospace,monospace;letter-spacing:.18em;margin:10px 0 20px;color:#7fd6ff}
+a.b{display:block;margin:10px 0;padding:13px;border-radius:12px;text-decoration:none;font-weight:600}
+a.p{background:#4eb7dd;color:#04121d}a.s{border:1px solid #22405f;color:#e0e6ee}p.h{color:#7a8ea6;font-size:13px}
+</style></head><body><main><div class="moon"></div><h1>Pair with Pi Studio</h1>
+${code ? `<div class="code">${esc(code)}</div>` : `<p class="h">No code in this link — make a new one on your other device.</p>`}
+<a class="b p" id="app" href="pistudio://pair?${esc(q)}">Open in Pi Studio</a>
+<a class="b s" href="/#pair=${esc(code)}">Use in this browser instead</a>
+${apk ? `<a class="b s" id="apk" href="${esc(apk)}">Get the Android app</a>` : ""}
+<p class="h">The code works once and expires in a few minutes.</p></main>
+<script>if(/Android/i.test(navigator.userAgent)){document.getElementById("app").href="intent://pair?${q.replace(/"/g, "")}#Intent;scheme=pistudio;package=dev.pistudio.app;end";}else{const a=document.getElementById("apk");a&&a.remove();}</script>
+</body></html>`);
 }
 // Background notification API for paired devices (Bearer device token).
 async function notifyApi(req, res) {

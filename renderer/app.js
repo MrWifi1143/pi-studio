@@ -2231,6 +2231,55 @@ async function renderPhoneKeys(body) {
   }
   body.append(list, h("div", "hint", `Your Claude Pro/Max sign-in works through Pi on your server (Server: cloud tab). This ${deviceWord()} itself uses API keys.`));
 }
+// "Pair a new device": a code + QR on screen. Scanning the QR with the new phone's camera opens the server's /pair
+// page, which hands the code to the app (or pairs the browser). Shows when the new device has connected.
+async function openPairDevice() {
+  let st = await safe(call, "remotePairCode");
+  if (!st?.pairing) return;
+  let base;
+  if (window.bridge.desktop) base = (st.urls || []).find((u) => !/127\.0\.0\.1/.test(u)) || st.tailscaleUrl;
+  else { const si = await call("serverInfo").catch(() => ({})); base = [...(si.urls || []), si.url].filter(Boolean).find((u) => u.startsWith("http://")) || si.url; }
+  const before = new Set((st.devices || []).map((d) => d.id));
+  return modal((box, close) => {
+    box.classList.add("pair-modal");
+    const qrBox = h("div", "pair-qr"), codeEl = h("div", "pair-code big"), left = h("div", "hint"), done = h("div", "pair-done hidden");
+    const steps = h("div", "pair-steps");
+    const draw = () => {
+      codeEl.textContent = st.pairing.code.replace(/(\d{3})(\d{3})/, "$1 $2");
+      qrBox.replaceChildren();
+      if (base && window.qrcode) { const qr = qrcode(0, "M"); qr.addData(`${base}/pair?c=${st.pairing.code}`); qr.make(); qrBox.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 }); }
+      steps.replaceChildren(
+        h("div", null, "On the new phone, point the camera at the QR code and tap the link, then Open in Pi Studio."),
+        h("div", null, `Or open Pi Studio there → Models & connections → Server, enter ${base || "this server's address"} and type the code.`));
+    };
+    draw();
+    let timer = null, alive = true;
+    const tick = () => {
+      if (!alive) return;
+      const sec = Math.max(0, Math.round((st.pairing.expires - Date.now()) / 1000));
+      left.textContent = sec ? `Expires in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "Expired.";
+      timer = setTimeout(tick, 1000);
+    };
+    tick();
+    // Watch for the new device.
+    const watch = setInterval(async () => {
+      const now = await call("remoteStatus").catch(() => null);
+      const fresh = (now?.devices || []).find((d) => !before.has(d.id));
+      if (!fresh) return;
+      clearInterval(watch);
+      done.textContent = `✓ Connected: ${fresh.name}`;
+      done.classList.remove("hidden");
+      qrBox.classList.add("dim");
+      setTimeout(() => close(true), 2500);
+    }, 2000);
+    const again = h("button", "btn", "New code");
+    again.onclick = async () => { const r = await safe(call, "remotePairCode"); if (r?.pairing) { st = r; draw(); } };
+    const ok = h("button", "primary-btn", "Done"); ok.onclick = () => close(null);
+    const a = h("div", "actions"); a.append(again, h("span", "spacer"), ok);
+    box.append(h("h3", null, "Pair a new device"), qrBox, codeEl, left, done, steps, a);
+    box._cleanup = () => { alive = false; clearTimeout(timer); clearInterval(watch); };
+  });
+}
 async function renderServerTab(body) {
   const s = await call("serverInfo");
   body.replaceChildren();
@@ -2239,6 +2288,7 @@ async function renderServerTab(body) {
     const sh = h("div", "sh");
     sh.append(h("b", null, "Server"), h("span", "url", s.url), h("span", "sp"), h("span", "status-pill" + (s.state === "on" ? " ok" : ""), s.state === "on" ? "Connected" : s.state === "connecting" ? "Connecting…" : "Can't reach it"));
     card.append(sh, h("div", "hint", s.state === "on" ? "Its agents, local models, Computers and Claude Code are available. Chats with “This phone” still go directly to the AI." : "Is Tailscale on? Pi Studio keeps trying in the background."));
+    if (s.state === "on") { const pb = h("button", "small-btn primary", "Pair a new device"); pb.onclick = () => openPairDevice(); card.append(pb); }
     if (s.canPush) {
       const tg = h("label", "toggle-row");
       const cb = h("input"); cb.type = "checkbox"; cb.checked = s.push;
@@ -2382,8 +2432,8 @@ function renderRemoteInner(body, st) {
     tick();
     pc.append(left);
   }
-  const mk = h("button", "small-btn primary", st.pairing ? "New code" : "Pair a device");
-  mk.onclick = async () => { const r = await safe(call, "remotePairCode"); if (r) draw(r); };
+  const mk = h("button", "small-btn primary", "Pair a device");
+  mk.onclick = async () => { await openPairDevice(); draw(await call("remoteStatus")); };
   pc.append(mk);
   body.append(pc);
 
@@ -2574,6 +2624,7 @@ window.__appEvent = (name, text) => {
   else if (name === "update-ready") { banner("update", window.PiStudioApp?.platform?.() === "desktop" ? "Update installed — restarting…" : ""); UPD.busy = false; }
   else if (name === "update-failed") { UPD.busy = false; banner("update", ""); toast(`Update failed: ${text}`, "error"); }
   else if (name === "download-done") toast(`Saved ${text} to Downloads.`, "info");
+  else if (name === "download-ready") toast(`${text} is ready — pick where to save it (e.g. Save to Files).`, "info");
   else if (name === "download-failed") toast(`Download failed: ${text}`, "error");
 };
 window.PiStudioApp?.onAppEvent?.((n, t) => window.__appEvent(n, t));

@@ -446,7 +446,7 @@
           if (!/^https?:\/\//.test(url)) url = "https://" + url;
           const ping = await fetch(url + "/api/ping").then((r) => r.json()).catch(() => null);
           if (!ping || ping.app !== "pi-studio") throw new Error(`No Pi Studio server answered at ${url}. Is Tailscale on?`);
-          const r = await fetch(url + "/api/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: args.code, deviceName: args.deviceName || (PLATFORM === "desktop" ? "Desktop app" : "Android phone (app)") }) });
+          const r = await fetch(url + "/api/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: args.code, deviceName: args.deviceName || (PLATFORM === "desktop" ? "Desktop app" : PLATFORM === "ios" ? "iPhone (app)" : "Android phone (app)") }) });
           const j = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(j.error || "Pairing failed");
           window.PiStudioApp.saveServer(url);
@@ -470,4 +470,22 @@
     remoteState: () => remoteState,
   };
   connectRemote();
+  // Pairing links ("pistudio://pair?c=123456&u=<address>&u=…", from scanning a pairing QR): try each address.
+  async function pairFromLink(link) {
+    let u; try { u = new URL(link); } catch { return; }
+    const code = (u.searchParams.get("c") || "").replace(/\D/g, "");
+    const urls = u.searchParams.getAll("u").filter((x) => /^https?:\/\//.test(x));
+    const say = (m, kind) => (window.toast ? window.toast(m, kind) : console.log(m));
+    if (code.length !== 6 || !urls.length) return say("That pairing link is incomplete — make a new code on your other device.", "error");
+    say("Pairing…", "info");
+    let last = null;
+    for (const url of urls) {
+      try { await window.bridge.call("serverConnect", { url, code }); return say(`Paired with ${new URL(url).host}.`, "info"); }
+      catch (e) { last = e; if (/wrong|expired|Too many/i.test(e.message)) break; }
+    }
+    say(`Couldn't pair: ${last?.message || "no address answered"}. Is this phone on the same network (or Tailscale)?`, "error");
+  }
+  const pendingLinks = [];
+  window.__piDeepLink = (link) => { if (document.readyState === "complete" && window.toast) pairFromLink(link); else pendingLinks.push(link); };
+  window.addEventListener("load", () => setTimeout(() => { for (const l of pendingLinks.splice(0)) pairFromLink(l); }, 800));
 })();

@@ -1,0 +1,51 @@
+# iPhone app: a thin Swift shell around the same interface as the Android, PC and web apps (renderer/).
+# Built on GitHub's Macs by .github/workflows/ios.yml (XcodeGen makes the Xcode project from this file).
+name: PiStudio
+options:
+  bundleIdPrefix: dev.pistudio
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  PiStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: PiStudio
+        excludes: ["ui/**"]
+      - path: PiStudio/ui          # filled by scripts/bundle-ui.sh before building
+        type: folder
+        buildPhase: resources
+    info:
+      path: PiStudio/Info.plist
+      properties:
+        CFBundleDisplayName: Pi Studio
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # Your server is usually plain http on the home network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Pi Studio connects to your Pi Studio server and computers on your home network.
+        NSMicrophoneUsageDescription: Pi Studio uses the microphone when you dictate a message.
+        NSSpeechRecognitionUsageDescription: Pi Studio turns your speech into text when you dictate a message.
+        NSCameraUsageDescription: Take a photo to attach to a chat.
+        NSPhotoLibraryUsageDescription: Attach pictures to a chat.
+        # Pairing links from a pairing QR code: pistudio://pair?c=123456&u=<server address>
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.pistudio.pair
+            CFBundleURLSchemes: [pistudio]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.pistudio.app
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
