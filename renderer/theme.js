@@ -8,7 +8,9 @@
 (function () {
   const KEY = "pistudio.theme";
   // Every preset lists the same tokens so switching between them never leaves an old colour behind.
-  const P = (name, v) => ({ name, vars: v });
+  const SANS = '"Inter", "SF Pro Text", "Segoe UI", system-ui, -apple-system, sans-serif';
+  const MONO = '"Share Tech Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, Menlo, monospace';
+  const P = (name, v, fx = "") => ({ name, fx, vars: { "--font": fx === "crt" ? MONO : SANS, ...v } });
   const PRESETS = {
     moonlit: P("Moonlit", {
       "--bg-0": "#060b13", "--bg-app": "#08101b", "--bg-side": "#0a1421", "--bg-elev": "#0f1c2d", "--bg-elev-2": "#13243a", "--bg-active": "#17304b",
@@ -45,6 +47,21 @@
       "--accent": "#b48cff", "--electric": "#c09bff", "--electric-2": "#dac3ff", "--link": "#cdb3ff", "--moon": "#eadcff", "--source": "#6b4bb0", "--accent-deep": "#3d2470",
       "--on-accent": "#140a24", "--ok": "#7fdcab", "--amber": "#f0c36a", "--danger": "#ff8fa3",
     }),
+    // Pip-Boy screens: monospace text, a phosphor glow and faint scanlines (the "crt" effect in styles.css).
+    pipboyNV: P("Pip-Boy · New Vegas", {
+      "--bg-0": "#070401", "--bg-app": "#0d0803", "--bg-side": "#120b04", "--bg-elev": "#1b1106", "--bg-elev-2": "#241708", "--bg-active": "#33200b",
+      "--bg-pop": "#170e05", "--bg-code": "#0a0602", "--track": "#2a1a08", "--icon-bg": "#2c1c09", "--border": "#2c1c0a", "--border-2": "#5a3a12",
+      "--text": "#ffc46b", "--text-2": "#e0a24a", "--muted": "#a87532", "--faint": "#6e4c20",
+      "--accent": "#ffb642", "--electric": "#ffb000", "--electric-2": "#ffd58a", "--link": "#ffcf7a", "--moon": "#ffe6b8", "--source": "#b77a1f", "--accent-deep": "#5c3a0a",
+      "--on-accent": "#1a0f00", "--ok": "#d8e858", "--amber": "#ffd24a", "--danger": "#ff6a3d",
+    }, "crt"),
+    pipboyFO3: P("Pip-Boy · Fallout 3", {
+      "--bg-0": "#020703", "--bg-app": "#041008", "--bg-side": "#06140a", "--bg-elev": "#0a1d0f", "--bg-elev-2": "#0e2814", "--bg-active": "#12381b",
+      "--bg-pop": "#08190d", "--bg-code": "#030b05", "--track": "#0c2412", "--icon-bg": "#0d2a14", "--border": "#0f3018", "--border-2": "#1a5a2a",
+      "--text": "#8effa6", "--text-2": "#5fd67c", "--muted": "#3f9a57", "--faint": "#2a6a3b",
+      "--accent": "#2bff6a", "--electric": "#1aff80", "--electric-2": "#9dffc0", "--link": "#7dffb0", "--moon": "#c8ffd6", "--source": "#1f8a45", "--accent-deep": "#0d4a22",
+      "--on-accent": "#02140a", "--ok": "#2bff6a", "--amber": "#d6ff4a", "--danger": "#ff6a4a",
+    }, "crt"),
   };
   const RGB = [["--electric", "--electric-rgb"], ["--accent", "--accent-rgb"], ["--amber", "--amber-rgb"], ["--danger", "--danger-rgb"]];
   const hexRgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); if (!m) return null; const n = parseInt(m[1], 16); return `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`; };
@@ -54,6 +71,8 @@
     const root = document.documentElement, vars = varsOf(t);
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
     for (const [hex, rgb] of RGB) { const c = hexRgb(vars[hex]); if (c) root.style.setProperty(rgb, c); }
+    const fx = (PRESETS[t?.preset] || PRESETS.moonlit).fx || "";
+    if (fx) root.dataset.fx = fx; else delete root.dataset.fx;
     const bar = vars["--bg-app"];
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);
     try { window.PiStudioApp?.setBarColor?.(bar); } catch {}

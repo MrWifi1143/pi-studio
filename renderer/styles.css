@@ -1124,3 +1124,12 @@ textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: el
   .side-nav { padding: 2px 8px 6px; gap: 0; }
   .side-nav .nav-item { padding: 7px 12px; }
 }
+
+/* ---- "crt" theme effect (Pip-Boy presets): phosphor glow + faint scanlines. Purely visual; taps pass through. ---- */
+html[data-fx="crt"] body { text-shadow: 0 0 6px rgba(var(--accent-rgb), .35); letter-spacing: .01em; }
+html[data-fx="crt"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .18) 0, rgba(0, 0, 0, .18) 1px, transparent 1px, transparent 3px);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, .55); /* darker towards the screen edges, like a curved tube */
+}
+html[data-fx="crt"] .md pre, html[data-fx="crt"] code, html[data-fx="crt"] .xterm { text-shadow: 0 0 5px rgba(var(--accent-rgb), .4); }
