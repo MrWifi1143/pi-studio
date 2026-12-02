@@ -19,6 +19,10 @@
     <aside id="sidebar">
       <div class="side-top drag">
         <div class="brand"><span class="brand-mark">π</span><span class="brand-name">Pi Studio</span></div>
+        <span class="side-top-sp"></span>
+        <button class="icon-btn no-drag" id="btn-settings" title="Settings">
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.8v2.1M10 15.1v2.1M2.8 10h2.1M15.1 10h2.1M4.9 4.9l1.5 1.5M13.6 13.6l1.5 1.5M4.9 15.1l1.5-1.5M13.6 6.4l1.5-1.5"/></svg>
+        </button>
         <button class="icon-btn no-drag" id="btn-collapse-side" title="Hide sidebar">
           <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.5"/><path d="M8 4v12"/></svg>
         </button>
@@ -27,10 +31,10 @@
       <nav class="side-nav">
         <button class="nav-item" id="nav-new"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>New session</button>
         <button class="nav-item" id="nav-search"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></svg>Search</button>
-        <button class="nav-item" id="nav-connections"><svg viewBox="0 0 20 20"><path d="M7.5 12.5 12.5 7.5M8.5 5.5l1.3-1.3a3.2 3.2 0 0 1 4.5 4.5L13 10M11.5 14.5l-1.3 1.3a3.2 3.2 0 0 1-4.5-4.5L7 10"/></svg>Models &amp; connections</button>
+        <button class="nav-item in-settings" id="nav-connections"><svg viewBox="0 0 20 20"><path d="M7.5 12.5 12.5 7.5M8.5 5.5l1.3-1.3a3.2 3.2 0 0 1 4.5 4.5L13 10M11.5 14.5l-1.3 1.3a3.2 3.2 0 0 1-4.5-4.5L7 10"/></svg>Models &amp; connections</button>
         <button class="nav-item" id="nav-computers"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="9.5" rx="1.5"/><path d="M7.5 16.5h5M10 13.5v3"/></svg>Computers</button>
-        <button class="nav-item" id="nav-commands"><svg viewBox="0 0 20 20"><path d="M7 4 5 16M15 4l-2 12M4 8h13M3 12h13"/></svg>Skills &amp; commands</button>
-        <button class="nav-item" id="nav-fork"><svg viewBox="0 0 20 20"><circle cx="6" cy="4.5" r="1.8"/><circle cx="14" cy="4.5" r="1.8"/><circle cx="10" cy="15.5" r="1.8"/><path d="M6 6.3v1.4a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3V6.3M10 10.7v3"/></svg>Fork from a message</button>
+        <button class="nav-item in-settings" id="nav-commands"><svg viewBox="0 0 20 20"><path d="M7 4 5 16M15 4l-2 12M4 8h13M3 12h13"/></svg>Skills &amp; commands</button>
+        <button class="nav-item in-settings" id="nav-fork"><svg viewBox="0 0 20 20"><circle cx="6" cy="4.5" r="1.8"/><circle cx="14" cy="4.5" r="1.8"/><circle cx="10" cy="15.5" r="1.8"/><path d="M6 6.3v1.4a3 3 0 0 0 3 3h2a3 3 0 0 0 3-3V6.3M10 10.7v3"/></svg>Fork from a message</button>
       </nav>
 
       <div class="side-search hidden" id="side-search">

@@ -464,3 +464,17 @@ window.__piShortcut = (action) => {
     mic?.click();
   }
 };
+
+// ================================================================= ⚙ Settings (sidebar top bar)
+$("#btn-settings").onclick = () => floatingMenu($("#btn-settings"), (m) => {
+  m.classList.add("settings-menu");
+  const add = (navId, label, desc, fn) => {
+    const el = navId && document.getElementById(navId);
+    if (el?.classList.contains("hidden")) return; // not available for this chat
+    m.append(menuItem(label, fn, { desc }));
+  };
+  add("nav-connections", "Models & connections", "Sign-ins, API keys, local models, server", () => $("#nav-connections").click());
+  add(null, "Colour scheme", "Themes, your own colours", () => openThemeEditor());
+  add("nav-commands", "Skills & commands", "What you can type after /", () => $("#nav-commands").click());
+  add("nav-fork", "Fork from a message", "A new chat from an earlier point", () => $("#nav-fork").click());
+});

@@ -1114,3 +1114,13 @@ textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: el
 .update-opt b { color: var(--text); font-size: 14px; }
 .update-opt span { color: var(--muted); font-size: 12.5px; }
 .update-opt:first-of-type { border-color: var(--accent); }
+
+/* Sidebar: a ⚙ Settings menu in the top bar holds the less-used items, so the list stays short. */
+.side-top { gap: 2px; }
+.side-top-sp { flex: 1; }
+.side-nav .nav-item.in-settings { display: none; }
+.settings-menu { min-width: 250px; }
+@media (max-width: 760px) {
+  .side-nav { padding: 2px 8px 6px; gap: 0; }
+  .side-nav .nav-item { padding: 7px 12px; }
+}
