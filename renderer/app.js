@@ -97,6 +97,8 @@ function openImage(src) {
   const img = h("img"); img.src = src;
   const bar = h("div", "lb-bar");
   const dl = h("a", "small-btn", "Save"); dl.href = src; dl.download = `image-${Date.now()}.${(src.match(/^data:image\/(\w+)/) || [])[1] || "png"}`;
+  // In the phone apps, Save goes through the app (gallery on Android, share sheet on iPhone).
+  dl.onclick = (e) => { if (window.PiStudioApp?.download) { e.preventDefault(); window.PiStudioApp.download(src); } };
   const x = h("button", "small-btn", "Close");
   bar.append(dl, x);
   back.append(img, bar);

@@ -195,6 +195,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
     // MARK: - Downloads: fetched by the app, then the share sheet ("Save to Files", AirDrop, open in another app…)
 
     private func download(_ url: URL) {
+        if url.scheme == "data" { return shareDataURL(url.absoluteString) }
         let name = url.lastPathComponent.isEmpty ? "download" : url.lastPathComponent
         URLSession.shared.downloadTask(with: url) { [weak self] tmp, response, error in
             guard let self else { return }
@@ -214,6 +215,27 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKNavig
                 self.event("download-ready", name)
             }
         }.resume()
+    }
+
+    /// A picture that lives inside the page (data: URL, e.g. a chat image): the share sheet offers Save Image.
+    private func shareDataURL(_ s: String) {
+        guard let comma = s.firstIndex(of: ",") else { return }
+        let head = String(s[s.index(s.startIndex, offsetBy: 5)..<comma])
+        let body = String(s[s.index(after: comma)...])
+        let mime = head.components(separatedBy: ";").first ?? ""
+        guard let data = head.contains(";base64") ? Data(base64Encoded: body, options: .ignoreUnknownCharacters) : body.removingPercentEncoding?.data(using: .utf8) else { return }
+        let item: Any
+        if mime.hasPrefix("image/"), let img = UIImage(data: data) { item = img }
+        else {
+            let ext = mime.components(separatedBy: "/").last ?? "bin"
+            let f = FileManager.default.temporaryDirectory.appendingPathComponent("Pi Studio.\(ext)")
+            try? data.write(to: f)
+            item = f
+        }
+        let share = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        share.popoverPresentationController?.sourceView = view
+        share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
+        present(share, animated: true)
     }
 
     // MARK: - Notifications (while the app is open; iOS doesn't let sideloaded apps keep checking in the background)

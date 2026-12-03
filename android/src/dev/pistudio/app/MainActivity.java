@@ -236,6 +236,7 @@ public class MainActivity extends Activity {
     // Downloads: fetched by the app itself (Android's download service can't always reach Pi Studio's server, e.g.
     // over Tailscale on mobile data) and saved into Downloads, with a notification that opens the file.
     void saveDownload(String url, String contentDisposition, String mimeType) {
+        if (url.startsWith("data:")) { saveDataUrl(url); return; }
         if (Build.VERSION.SDK_INT < 29) { enqueueDownload(url, contentDisposition, mimeType); return; }
         new Thread(() -> {
             android.content.ContentResolver cr = getContentResolver();
@@ -271,6 +272,38 @@ public class MainActivity extends Activity {
                 final String msg = name + ": " + e.getMessage();
                 runOnUiThread(() -> Toast.makeText(this, "Download failed — " + msg, Toast.LENGTH_LONG).show());
                 jsEvent("download-failed", msg);
+            }
+        }).start();
+    }
+
+    // A picture that lives inside the page (data: URL, e.g. a chat image): pictures go to the gallery
+    // (Pictures/Pi Studio), anything else to Downloads.
+    private void saveDataUrl(String url) {
+        new Thread(() -> {
+            try {
+                int comma = url.indexOf(',');
+                String head = url.substring(5, comma);
+                String mime = head.split(";")[0];
+                if (mime.isEmpty()) mime = "application/octet-stream";
+                byte[] bytes = head.contains(";base64") ? android.util.Base64.decode(url.substring(comma + 1), android.util.Base64.DEFAULT)
+                    : Uri.decode(url.substring(comma + 1)).getBytes("UTF-8");
+                String ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+                String name = "Pi Studio " + new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.US).format(new java.util.Date()) + (ext != null ? "." + ext : "");
+                if (Build.VERSION.SDK_INT < 29) throw new Exception("needs Android 10 or newer");
+                boolean image = mime.startsWith("image/");
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, image ? "Pictures/Pi Studio" : "Download");
+                Uri where = image ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI : android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                Uri item = getContentResolver().insert(where, v);
+                if (item == null) throw new Exception("couldn't create the file");
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(item)) { out.write(bytes); }
+                final String msg = image ? "Saved to your gallery (Pi Studio album)" : "Saved " + name + " to Downloads";
+                runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show());
+                notifyDownloaded(name, item, mime);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Couldn't save — " + e.getMessage(), Toast.LENGTH_LONG).show());
             }
         }).start();
     }
@@ -472,7 +505,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void download(String url) {
-            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) saveDownload(url, null, null);
+            if (url != null && (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("data:"))) saveDownload(url, null, null);
         }
 
         @JavascriptInterface

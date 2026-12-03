@@ -25,7 +25,7 @@ if (mode === "hub") {
     n.on("click", () => { win?.show(); win?.focus(); });
     n.show();
   });
-  ipcMain.handle("client:download", (_e, url) => { if (/^https?:\/\//.test(url)) win?.webContents.downloadURL(url); });
+  ipcMain.handle("client:download", (_e, url) => { if (/^(https?:\/\/|data:)/.test(url)) win?.webContents.downloadURL(url); }); // data: = a chat image
   ipcMain.handle("client:screenshot", async () => {
     if (!win) return null;
     let img = await win.webContents.capturePage();

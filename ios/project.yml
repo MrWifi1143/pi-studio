@@ -46,6 +46,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Pi Studio turns your speech into text when you dictate a message.
         NSCameraUsageDescription: Take a photo to attach to a chat.
         NSPhotoLibraryUsageDescription: Attach pictures to a chat.
+        NSPhotoLibraryAddUsageDescription: Save pictures from a chat to your Photos.
         # Pairing links from a pairing QR code: pistudio://pair?c=123456&u=<server address>
         CFBundleURLTypes:
           - CFBundleURLName: dev.pistudio.pair
@@ -53,8 +54,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.pistudio.app
-        MARKETING_VERSION: "1.1.4"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.1.5"
+        CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
