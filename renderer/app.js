@@ -102,11 +102,65 @@ function openImage(src) {
   back.append(img, bar);
   const close = () => { back.remove(); window.removeEventListener("keydown", onKey); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
-  back.onclick = (e) => { if (e.target === back || e.target === img) close(); };
+  back.onclick = (e) => { if (e.target === back) close(); };
   x.onclick = close;
   window.addEventListener("keydown", onKey);
   document.body.append(back);
+  zoomable(img);
 }
+// Zoom for the image viewer only (the rest of the app doesn't zoom): pinch or mouse wheel to zoom, drag to pan,
+// double-tap / double-click to zoom into a spot and back out.
+function zoomable(img) {
+  let scale = 1, x = 0, y = 0;
+  const apply = (anim) => { img.style.transition = anim ? "transform .2s ease" : "none"; img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; img.style.cursor = scale > 1 ? "grab" : "zoom-in"; };
+  // Zoom around a point on screen (cx, cy), keeping that point where it is.
+  const zoomTo = (next, cx, cy, anim) => {
+    next = Math.min(6, Math.max(1, next));
+    const r = img.getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const f = next / scale;
+    x += (cx - ox) * (1 - f); y += (cy - oy) * (1 - f);
+    scale = next;
+    if (scale === 1) { x = 0; y = 0; }
+    apply(anim);
+  };
+  img.style.touchAction = "none";
+  img.draggable = false;
+  apply();
+  // touch: pinch, pan, double-tap
+  let pts = new Map(), startDist = 0, startScale = 1, last = null, lastTap = 0;
+  const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  img.addEventListener("pointerdown", (e) => {
+    img.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { const m = mid(); startDist = m.d; startScale = scale; }
+    last = { x: e.clientX, y: e.clientY };
+  });
+  img.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && startDist) { const m = mid(); zoomTo(startScale * (m.d / startDist), m.x, m.y); }
+    else if (pts.size === 1 && scale > 1 && last) { x += e.clientX - last.x; y += e.clientY - last.y; apply(); }
+    last = { x: e.clientX, y: e.clientY };
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) startDist = 0;
+    last = pts.size ? [...pts.values()][0] : null;
+    if (e.type === "pointerup" && e.pointerType !== "mouse") {
+      const now = Date.now();
+      if (now - lastTap < 300) { zoomTo(scale > 1 ? 1 : 2.5, e.clientX, e.clientY, true); lastTap = 0; } else lastTap = now;
+    }
+  };
+  img.addEventListener("pointerup", up);
+  img.addEventListener("pointercancel", up);
+  img.addEventListener("dblclick", (e) => zoomTo(scale > 1 ? 1 : 2.5, e.clientX, e.clientY, true));
+  img.addEventListener("wheel", (e) => { e.preventDefault(); zoomTo(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+}
+// Pictures inside replies open in the viewer too.
+document.addEventListener("click", (e) => {
+  const im = e.target.closest?.(".md img");
+  if (im && !im.closest(".lightbox") && im.src) { e.preventDefault(); openImage(im.src); }
+});
 function imgThumb(src, cls = "thumb") { const i = h("img", cls); i.src = src; i.loading = "lazy"; i.onclick = (e) => { e.stopPropagation(); openImage(src); }; return i; }
 
 // ================================================================= markdown

@@ -1139,3 +1139,8 @@ html[data-fx="crt"] body { letter-spacing: .01em; }
 @media (pointer: coarse) {
   html[data-fx="crt"] #main, html[data-fx="crt"] #sidebar, html[data-fx="crt"] #panel, html[data-fx="crt"] .modal { background-image: var(--scanlines); }
 }
+/* Image viewer: zooming is inside the image only (see zoomable() in app.js). */
+.lightbox { overflow: hidden; touch-action: none; }
+.lightbox img { transform-origin: center center; will-change: transform; user-select: none; -webkit-user-select: none; }
+.lightbox .lb-bar { position: relative; z-index: 1; }
+.md img { cursor: zoom-in; }
