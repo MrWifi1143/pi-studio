@@ -481,7 +481,7 @@ function renderWork() {
   if (!S.act.open) return;
   const m = realModel(S.state?.model);
   workNow.textContent = S.act.phase === "waiting"
-    ? `${m ? m.name || m.id : "The model"} hasn't started answering yet${secs > 8 && m && (S.health[m.provider] || /^pc-/.test(m.provider)) ? " — a local model may still be loading onto the GPU" : ""}.`
+    ? `${m ? m.name || m.id : "The model"} hasn't started answering yet${secs > 8 && m && (S.health[m.provider] || /^pc-/.test(m.provider)) ? " — a local model may still be loading onto the GPU, or reading a long conversation" : ""}.`
     : S.act.phase === "tool" ? `Running ${S.act.detail || "a tool"}` : S.act.phase === "writing" ? "Writing the reply" : "Thinking";
   workThink.textContent = S.act.thinking ? S.act.thinking.slice(-6000) : S.act.phase === "waiting" ? "" : "This model isn't sharing its thinking for this step.";
   workThink.scrollTop = workThink.scrollHeight;

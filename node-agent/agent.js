@@ -814,20 +814,16 @@ async function ensureLlama(model) {
 // Free the GPU after a while unused (like Ollama does), so games and other models get it back.
 function touchLlama() { clearTimeout(llama.idle); llama.idle = setTimeout(() => stopLlama().catch(() => {}), 15 * 60e3); }
 
-// Some chat templates (Inkling's, for one) replay every earlier thinking note. In long tool-using tasks a small
-// model then copies its own past notes and loops ("let me read the remaining sections..." over and over), and the
-// notes eat context. Keep thinking only on the last few assistant steps of the current task.
-const KEEP_REASONING = 2;
+// Earlier thinking notes are left out of what's sent back to a local model, every time, for two reasons:
+//  - some chat templates (Inkling's) replay every note, and small models then copy their own past notes and loop;
+//  - the conversation must never change once read. Removing notes from only the older steps (as this used to)
+//    changed a message mid-conversation on every step, and models with a running memory (Qwen 3.5's "qwen35"
+//    design) can't partly rewind their cache, so llama.cpp re-read ~45K tokens (~2 min) before each step.
+// With all earlier notes always removed, each step only reads what's new at the end.
 function trimReasoning(messages) {
-  let lastUser = -1;
-  for (let i = messages.length - 1; i >= 0; i--) if (messages[i]?.role === "user") { lastUser = i; break; }
-  let kept = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i];
+  for (const m of messages) {
     if (m?.role !== "assistant") continue;
-    const has = ["reasoning_content", "reasoning", "reasoning_text"].some((k) => m[k]);
-    if (!has) continue;
-    if (i > lastUser && kept < KEEP_REASONING) { kept++; continue; }
+    if (!["reasoning_content", "reasoning", "reasoning_text"].some((k) => m[k])) continue;
     delete m.reasoning_content; delete m.reasoning; delete m.reasoning_text;
     if (m.content == null && !m.tool_calls?.length) m.content = "";
   }
