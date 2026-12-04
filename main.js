@@ -1451,7 +1451,7 @@ Object.assign(api, {
   },
   nodeRename: ({ id, name }) => { getNode(id).name = String(name).trim() || getNode(id).name; saveSettings(); return true; },
   node: ({ id, method = "GET", path: p, body }) => {
-    if (!/^\/(info|fs\/(roots|list|stat|search|project|mkdir|rename|copy|delete|writetext)|models\/(status|delete|load|unload|show|service|storage|update|files|jobs|hf\/search|hf\/files)|claude\/(sessions|transcript|rename|delete)|term\/(list|start|resize|kill))(\?|$)/.test(p)) throw new Error("not allowed");
+    if (!/^\/(info|fs\/(roots|list|stat|search|project|mkdir|rename|copy|delete|writetext)|models\/(status|delete|load|unload|show|service|storage|update|files|jobs|hf\/search|hf\/files)|claude\/(sessions|transcript|rename|delete|permissions)|term\/(list|start|resize|kill))(\?|$)/.test(p)) throw new Error("not allowed");
     if (/^\/claude\/(rename|delete)/.test(p)) return nodeJson(getNode(id), method, p, body, 30000).then((r) => { recentsCache.delete(id); broadcast("sessions:changed", {}); return r; });
     return nodeJson(getNode(id), method, p, body, /load|service|search|storage|update/.test(p) ? 60 * 60e3 : 30000);
   },

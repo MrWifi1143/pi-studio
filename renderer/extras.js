@@ -478,3 +478,73 @@ $("#btn-settings").onclick = () => floatingMenu($("#btn-settings"), (m) => {
   add("nav-commands", "Skills & commands", "What you can type after /", () => $("#nav-commands").click());
   add("nav-fork", "Fork from a message", "A new chat from an earlier point", () => $("#nav-fork").click());
 });
+
+// ================================================================= /permissions (Claude Code chats)
+// Claude Code's allow / ask / deny rules and extra folders, in its three settings files on the chat's computer.
+const PERM_SCOPES = [["local", "This project (just you)", ".claude/settings.local.json — not shared"], ["project", "This project (shared)", ".claude/settings.json — committed with the project"], ["user", "All projects", "~/.claude/settings.json"]];
+const PERM_KINDS = [
+  ["allow", "Allow", "Runs without asking.", ["Bash(npm run test:*)", "Bash(git status)", "Edit", "WebFetch(domain:github.com)", "mcp__pistudio"]],
+  ["ask", "Ask", "Always asks first, even in Auto or Accept-edits mode.", ["Bash(git push:*)", "Bash(rm:*)"]],
+  ["deny", "Deny", "Never allowed.", ["Read(./.env)", "Read(./secrets/**)", "Bash(curl:*)"]],
+  ["additionalDirectories", "Extra folders", "Folders outside the project it may work in.", ["~/Documents/notes", "../shared-lib"]],
+];
+async function openPermissions(node, cwd, who = "Claude") {
+  const nodeId = node?.id || node;
+  const get = () => call("node", { id: nodeId, path: `/claude/permissions?cwd=${encodeURIComponent(cwd || "")}` });
+  let data;
+  try { data = await get(); } catch (e) { return toast(`Couldn't read the permission rules: ${e.message}`, "error"); }
+  let scope = "local";
+  return modal((box, close) => {
+    box.classList.add("perm-modal");
+    box.append(h("h3", null, "Permissions"), h("p", null, `What ${who} may do without asking, must ask about, or may never do. Rules apply to new requests; a running chat picks them up at its next step (or restart it if not).`));
+    const tabs = h("div", "perm-tabs"), body = h("div", "perm-body");
+    box.append(tabs, body);
+    const save = async (patch) => {
+      const cur = data[scope];
+      try { data = await call("node", { id: nodeId, path: "/claude/permissions", method: "POST", body: { cwd, scope, allow: cur.allow, ask: cur.ask, deny: cur.deny, additionalDirectories: cur.additionalDirectories, ...patch } }); draw(); }
+      catch (e) { toast(e.message, "error"); }
+    };
+    const draw = () => {
+      tabs.replaceChildren();
+      for (const [id, label] of PERM_SCOPES) {
+        if (!data[id]) continue;
+        const n = ["allow", "ask", "deny"].reduce((t, k) => t + data[id][k].length, 0);
+        const b = h("button", "perm-tab" + (scope === id ? " on" : ""), label + (n ? ` · ${n}` : ""));
+        b.onclick = () => { scope = id; draw(); };
+        tabs.append(b);
+      }
+      body.replaceChildren();
+      const cur = data[scope], meta = PERM_SCOPES.find((x) => x[0] === scope);
+      body.append(h("div", "perm-file", `${meta[2]}${cur.exists ? "" : " (created when you add a rule)"}`));
+      if (cur.error) body.append(h("div", "note warn", cur.error));
+      if (cur.defaultMode) body.append(h("div", "hint", `Default permission mode set here: ${cur.defaultMode}`));
+      for (const [k, label, desc, examples] of PERM_KINDS) {
+        const sec = h("div", "perm-sec");
+        sec.append(h("div", "perm-h", label), h("div", "hint", desc));
+        const list = h("div", "perm-list");
+        if (!cur[k].length) list.append(h("div", "perm-empty", "None"));
+        for (const rule of cur[k]) {
+          const row = h("div", "perm-rule");
+          const x = h("button", "perm-x", "×"); x.title = "Remove";
+          x.onclick = () => save({ [k]: cur[k].filter((r) => r !== rule) });
+          row.append(h("code", null, rule), x);
+          list.append(row);
+        }
+        const add = h("div", "perm-add");
+        const inp = h("input"); inp.placeholder = k === "additionalDirectories" ? "Folder path" : "Rule, e.g. " + examples[0]; inp.spellcheck = false; inp.autocapitalize = "off";
+        const go = h("button", "small-btn", "Add");
+        const doAdd = () => { const v = inp.value.trim(); if (!v) return; if (cur[k].includes(v)) return toast("That rule is already there.", "info"); save({ [k]: [...cur[k], v] }); };
+        go.onclick = doAdd; inp.onkeydown = (e) => { if (e.key === "Enter") doAdd(); };
+        if (cur.error) { inp.disabled = true; go.disabled = true; }
+        add.append(inp, go);
+        const ex = h("div", "perm-examples");
+        for (const e of examples) { const c = h("button", "perm-chip", e); c.onclick = () => { inp.value = e; inp.focus(); }; ex.append(c); }
+        sec.append(list, add, ex);
+        body.append(sec);
+      }
+      body.append(h("div", "hint", "Rule format: a tool name (Edit, Read, WebFetch, Bash…), optionally with what it applies to in brackets — Bash(npm run test:*) matches commands starting with \"npm run test\", Read(./docs/**) matches files under docs. mcp__server allows a whole MCP server."));
+    };
+    draw();
+    const a = h("div", "actions"); const done = h("button", "primary-btn", "Done"); done.onclick = () => close(true); a.append(done); box.append(a);
+  });
+}

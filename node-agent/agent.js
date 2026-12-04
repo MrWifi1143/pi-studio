@@ -975,6 +975,39 @@ async function vaultOp(b) {
   throw Object.assign(new Error(`Unknown notes action ${b.op}`), { status: 400 });
 }
 
+// ------------------------------------------------------------------ Claude Code permission rules
+// What /permissions edits in the terminal: allow / ask / deny rules and extra folders, in Claude Code's three
+// settings files. Only the "permissions" section is changed; everything else in the file is kept as it is.
+function permFiles(cwd) {
+  const dir = cwd ? expand(cwd) : null;
+  return { local: dir && path.join(dir, ".claude", "settings.local.json"), project: dir && path.join(dir, ".claude", "settings.json"), user: path.join(os.homedir(), ".claude", "settings.json") };
+}
+async function readPerms(cwd) {
+  const out = {};
+  for (const [scope, f] of Object.entries(permFiles(cwd))) {
+    if (!f) continue;
+    let j = {}, exists = false, error = null;
+    try { j = JSON.parse(await fsp.readFile(f, "utf8")); exists = true; } catch (e) { if (e.code !== "ENOENT") { exists = true; error = "This file isn't valid JSON, so it's read-only here."; } }
+    const p = j.permissions || {};
+    out[scope] = { file: f, exists, error, allow: p.allow || [], ask: p.ask || [], deny: p.deny || [], additionalDirectories: p.additionalDirectories || [], defaultMode: p.defaultMode || null };
+  }
+  return out;
+}
+async function writePerms(b) {
+  const f = permFiles(b.cwd)[b.scope];
+  if (!f) throw Object.assign(new Error("Which settings file?"), { status: 400 });
+  let j = {};
+  try { j = JSON.parse(await fsp.readFile(f, "utf8")); }
+  catch (e) { if (e.code !== "ENOENT") throw Object.assign(new Error(`${f} isn't valid JSON — fix it by hand first.`), { status: 409 }); }
+  const clean = (a) => [...new Set((Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean))];
+  const perm = { ...(j.permissions || {}) };
+  for (const k of ["allow", "ask", "deny", "additionalDirectories"]) { const v = clean(b[k]); if (v.length) perm[k] = v; else delete perm[k]; }
+  if (Object.keys(perm).length) j.permissions = perm; else delete j.permissions;
+  await fsp.mkdir(path.dirname(f), { recursive: true });
+  await fsp.writeFile(f, JSON.stringify(j, null, 2) + "\n");
+  return readPerms(b.cwd);
+}
+
 // ------------------------------------------------------------------ Claude Code sessions
 const CLAUDE_DIR = path.join(os.homedir(), ".claude", "projects");
 function readSlice(file, start, len) {
@@ -1238,6 +1271,7 @@ function startTerm({ kind, sessionId, cwd, cols = 100, rows = 30 }) {
     if (!/^[0-9a-f-]{36}$/.test(sessionId || "")) throw new Error("bad session id");
     argv = [sh, "-lc", `exec claude --resume ${sessionId}`]; title = "Claude Code";
   } else if (kind === "claude-new") { argv = [sh, "-lc", "exec claude"]; title = "Claude Code"; }
+  else if (kind === "claude-login") { argv = [sh, "-lc", "claude auth login; echo; claude auth status --text 2>/dev/null || claude auth status; echo; echo 'You can close this terminal.'; sleep 600"]; title = "Sign in to Claude"; } // /login in a Claude Code chat
   else if (kind === "agy") { argv = [sh, "-lc", "exec agy"]; title = "Antigravity"; } // Google's own CLI, used directly
   else { argv = [sh, "-l"]; title = path.basename(sh); }
   const proc = spawn("python3", [PTYHOST_FILE, String(cols), String(rows), dir, ...argv], { stdio: ["pipe", "pipe", "pipe", "pipe"], env: { ...process.env, HOME: os.homedir() } });
@@ -1470,6 +1504,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/claude/sessions") return send(res, 200, await claudeSessions(+(q.get("limit") || 150)));
     if (p === "/claude/transcript") return send(res, 200, await claudeTranscript(q));
+    if (p === "/claude/permissions") {
+      try { return send(res, 200, req.method === "POST" ? await writePerms(await readBody(req)) : await readPerms(q.get("cwd"))); }
+      catch (e) { return send(res, e.status || 500, { error: e.message }); }
+    }
     if ((p === "/claude/rename" || p === "/claude/delete") && req.method === "POST") {
       const b = await readBody(req);
       return send(res, 200, p === "/claude/rename" ? await renameClaude(b) : await deleteClaude(b));

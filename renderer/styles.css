@@ -1144,3 +1144,27 @@ html[data-fx="crt"] body { letter-spacing: .01em; }
 .lightbox img { transform-origin: center center; will-change: transform; user-select: none; -webkit-user-select: none; }
 .lightbox .lb-bar { position: relative; z-index: 1; }
 .md img { cursor: zoom-in; }
+
+/* ---- /permissions ---- */
+.modal.perm-modal { width: min(620px, 96vw); }
+.perm-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.perm-tab { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--text-2); font-size: 12.5px; }
+.perm-tab.on { border-color: var(--accent); color: var(--text); background: rgba(var(--accent-rgb), .12); }
+.perm-file { font: 12px var(--mono); color: var(--muted); margin-bottom: 8px; word-break: break-all; }
+.perm-sec { padding: 10px 0; border-top: 1px solid var(--border); }
+.perm-h { font-weight: 600; color: var(--text); }
+.perm-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.perm-empty { color: var(--faint); font-size: 12.5px; }
+.perm-rule { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--bg-elev); }
+.perm-rule code { flex: 1; font: 12.5px var(--mono); color: var(--text); word-break: break-all; }
+.perm-x { width: 24px; height: 24px; border-radius: 6px; color: var(--muted); padding: 0; }
+.perm-x:hover { background: var(--bg-elev-2); color: var(--danger); }
+.perm-add { display: flex; gap: 8px; }
+.modal .perm-add input { flex: 1; font: 12.5px var(--mono); padding: 7px 9px; }
+.perm-examples { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.perm-chip { padding: 3px 8px; border-radius: 6px; border: 1px dashed var(--border-2); color: var(--muted); font: 11.5px var(--mono); }
+/* Claude Code chats: your message's column sets the width limit. (A percentage limit on the bubble inside a
+   column sized to its text cut the text short, so short messages wrapped mid-word: "/logi" + "n".) */
+.msg-user .ucol { max-width: 80%; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
+.msg-user .ucol .bubble { max-width: 100%; }
+@media (max-width: 760px) { .msg-user .ucol { max-width: 92%; } }

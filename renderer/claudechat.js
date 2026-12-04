@@ -173,7 +173,7 @@ async function openClaudeChat(item) {
     // "/" autocomplete from Claude Code's own command and skill list.
     const slash = h("div", "popover slash-menu hidden cc-slash");
     let slashSel = 0, slashItems = [];
-    const builtins = [["compact", "Summarize the conversation to free up context"], ["clear", "Start fresh (clears the conversation)"], ["cost", "Show token usage and cost"], ["exit", "End this chat (stays in Recents)"]];
+    const builtins = [["login", `Sign in to Claude on ${node.name || "this computer"}`], ["permissions", "Allow, ask or deny tools — for this project or everywhere"], ["compact", "Summarize the conversation to free up context"], ["clear", "Start fresh (clears the conversation)"], ["cost", "Show token usage and cost"], ["exit", "End this chat (stays in Recents)"]];
     const drawSlash = () => {
       const m = ta.value.match(/^\/(\S*)$/);
       if (!m) return slash.classList.add("hidden");
@@ -395,7 +395,7 @@ async function openClaudeChat(item) {
       const peer = parsePeer(text);
       if (peer) { inner.insertBefore(peerBubble(peer), typing.isConnected ? typing : null); return; }
       const w = h("div", "msg-user");
-      const col = h("div"); Object.assign(col.style, { maxWidth: "80%", display: "flex", flexDirection: "column", alignItems: "flex-end" });
+      const col = h("div", "ucol"); // width limit lives here; the bubble inside fills it (see .ucol in styles.css)
       if (images.length) { const row = h("div", "imgs"); for (const src of images) row.append(imgThumb(src, "")); col.append(row); }
       if (text) col.append(h("div", "bubble", text));
       // "Edit from here": a new copy of the chat that goes back to just before this message (the original stays).
@@ -758,6 +758,10 @@ async function openClaudeChat(item) {
       const sent = files.filter((f) => f.path);
       text = (text + attachNote(sent)).trim();
       if (!text && !atts.length) return;
+      // /permissions: the terminal's screen for allow / ask / deny rules, as a Pi Studio screen.
+      if (/^\/permissions\s*$/i.test(text)) { ta.value = ""; return openPermissions(node, status.cwd || item.cwd, AI); }
+      // /login: Claude Code's sign-in, in a terminal on this chat's computer (the terminal's own /login can't run here).
+      if (/^\/login\s*$/i.test(text)) { ta.value = ""; toast(`Opening Claude's sign-in on ${node.name || "the computer"} — open the link it shows, sign in, then paste the code back.`, "info"); return startTerminal(node, "claude-login", null, status.cwd || item.cwd); }
       // /exit or /quit ends the chat (like the terminal). It stays in Recents to read or continue later.
       if (/^\/(exit|quit)\s*$/i.test(text)) {
         ta.value = "";

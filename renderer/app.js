@@ -1131,6 +1131,7 @@ input.addEventListener("input", () => { autosize(); updatePopup(); });
 
 const APP_COMMANDS = [
   { name: "new", description: "Start a fresh session", source: "app" },
+  { name: "permissions", description: "What this chat's tools may touch (security level)", source: "app" },
   { name: "compact", description: "Compact context (optional instructions)", source: "app" },
   { name: "name", description: "Rename this session", source: "app" },
   { name: "model", description: "Choose a model", source: "app" },
@@ -1223,6 +1224,7 @@ function clearInput() { input.value = ""; S.images = []; S.files = []; renderAtt
 async function runAppCommand(name, arg) {
   switch (name) {
     case "new": return newSession();
+    case "permissions": { const b = $("#sec-btn"); if (b && !b.classList.contains("hidden")) return b.click(); return toast("Chats on this phone go straight to the AI and have no tools to limit.", "info"); }
     case "compact": return compact(arg);
     case "name": return arg ? (await cmd({ type: "set_session_name", name: arg }), refreshTitle(), refreshSessions()) : renameSession();
     case "model": return openModelPicker();
