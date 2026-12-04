@@ -270,7 +270,16 @@ async function openClaudeChat(item) {
       done(); paintTag();
     };
     tagEl.onclick = () => {
-      if (!ccMeta.models.length) return toast(key && !status.exited ? "Model list not loaded yet." : "Send a message first — models load when the chat starts.", "info");
+      if (!key || status.exited) return toast("Send a message first — models load when the chat starts.", "info");
+      // A chat that started before this was fixed may have lost Claude Code's list: offer its standard names
+      // (Claude Code accepts these and picks the current version of each).
+      if (!ccMeta.models.length && !GEM) ccMeta.models = [
+        { value: "default", displayName: "Default", description: "Claude Code's recommended model" },
+        { value: "opus", displayName: "Opus", description: "Most capable" },
+        { value: "sonnet", displayName: "Sonnet", description: "Fast and capable" },
+        { value: "haiku", displayName: "Haiku", description: "Fastest" },
+      ];
+      if (!ccMeta.models.length) return toast("Model list not loaded yet.", "info");
       floatingMenu(tagEl, (m) => {
         m.append(h("div", "menu-group", `${TOOL} model`));
         for (const md of ccMeta.models) m.append(menuItem(md.displayName || md.value, async () => { await safe(call, "ccControl", { key, subtype: "set_model", model: md.value }); setCurModel(md.resolvedModel || md.value); }, { desc: md.description || "", check: curInfo() === md }));

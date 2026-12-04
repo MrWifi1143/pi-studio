@@ -1303,6 +1303,9 @@ function attachCc(node, ccId, started) {
           limits.anthropic = { provider: "anthropic", model: c.status.model, status: 200, at: Date.now(), headers: hd };
           broadcast("limits", limits);
         }
+        // Claude Code's setup answer (its models and commands) arrives once, at the start: keep it outside the rolling
+        // buffer so a long chat's model menu still works after the buffer has moved on.
+        if (ev.type === "control_response" && (ev.response?.response?.models || ev.response?.response?.commands)) c.setup = ev;
         if (ev.type !== "stream_event") { c.events.push(ev); if (c.events.length > 3000) c.events.splice(0, c.events.length - 3000); }
         if (!replaying) broadcast("cc:event", { key, ev });
       }
@@ -1691,7 +1694,7 @@ Object.assign(api, {
     return { key: attachCc(node, r.id, Date.now() - 2000), cwd: r.cwd };
   },
   ccList: async () => { await pollCc(); return [...ccState.keys()].filter((k) => !ccState.get(k).status.exited).map(ccSummary); },
-  ccAttach: ({ key }) => { const c = ccState.get(key); if (!c) throw new Error("That Claude Code chat has ended."); if (!c.attached) attachCc(c.node, c.ccId); return { events: c.events, status: ccSummary(key) }; },
+  ccAttach: ({ key }) => { const c = ccState.get(key); if (!c) throw new Error("That Claude Code chat has ended."); if (!c.attached) attachCc(c.node, c.ccId); return { events: c.setup && !c.events.includes(c.setup) ? [c.setup, ...c.events] : c.events, status: ccSummary(key) }; },
   ccSend: ({ key, text, images }) => { const { node, termId } = splitKey(key); return nodeJson(node, "POST", "/cc/send", { id: termId, text, images }); },
   ccPermission: ({ key, requestId, decision, message, updatedInput, interrupt }) => { const { node, termId } = splitKey(key); return nodeJson(node, "POST", "/cc/permission", { id: termId, requestId, decision, message, updatedInput, interrupt }); },
   ccControl: ({ key, subtype, mode, model, settings, serverName }) => { const { node, termId } = splitKey(key); return nodeJson(node, "POST", "/cc/control", { id: termId, subtype, mode, model, settings, serverName }); },

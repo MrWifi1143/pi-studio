@@ -55,6 +55,7 @@ proc.stdout.on("data", (d) => {
     if (ev.type === "keep_alive") continue;
     if (ev.type === "control_request" && ev.request?.subtype === "can_use_tool") { c.pending.set(ev.request_id, { request_id: ev.request_id, ...ev.request, at: Date.now() }); push(ev); status(); continue; }
     if (ev.type === "control_request") { write({ type: "control_response", response: { subtype: "error", request_id: ev.request_id, error: "Not supported by Pi Studio" } }); continue; }
+    if (ev.type === "control_response" && (ev.response?.response?.models || ev.response?.response?.commands)) c.setup = ev; // kept for replays (see /stream)
     if (ev.type === "control_response" && ctlWait.has(ev.response?.request_id)) { const r = ctlWait.get(ev.response.request_id); ctlWait.delete(ev.response.request_id); r(ev.response); }
     if (ev.type === "control_cancel_request") { c.pending.delete(ev.request_id); push(ev); status(); continue; }
     if (ev.type === "system" && ev.subtype === "init") { c.sessionId = ev.session_id || c.sessionId; if (ev.permissionMode) c.mode = ev.permissionMode === "manual" ? "default" : ev.permissionMode; }
@@ -82,6 +83,7 @@ const server = http.createServer(async (req, res) => {
     if (req.url === "/info") return send(res, 200, { id: opts.id, sessionId: c.sessionId, cwd: c.cwd, mode: c.mode, busy: c.busy, pending: [...c.pending.values()], started: c.started, exited: c.exited });
     if (req.url === "/stream") {
       res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-cache" });
+      if (c.setup && !c.events.includes(c.setup)) res.write(JSON.stringify(c.setup) + "\n"); // models + commands, even in a long chat
       for (const ev of c.events) res.write(JSON.stringify(ev) + "\n");
       res.write(JSON.stringify(statusEv({ replayed: true })) + "\n");
       // Requests to other chats that haven't been answered yet (Pi Studio may have restarted): ask again.
