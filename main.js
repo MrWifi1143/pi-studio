@@ -340,6 +340,28 @@ function ccNextResult(c, ms, signal) {
     (c.resultWaiters ||= []).push(fn);
   });
 }
+// A Claude Code chat's answer to a message: everything it writes (main thread) until a turn ends. A turn that ends
+// with nothing written — e.g. one it started by itself when a background task finished — doesn't count; keep
+// waiting for the real answer (the turn's "result" field is often empty when it ended on a tool step, so the
+// text it wrote along the way is used instead).
+function ccReply(c, ms, signal) {
+  return new Promise((resolve, reject) => {
+    let parts = [], quiet = 0;
+    const stop = () => { clearTimeout(t); c.replyCollectors = (c.replyCollectors || []).filter((f) => f !== fn); };
+    const t = setTimeout(() => { stop(); reject(new Error("No reply within 30 minutes.")); }, ms);
+    const fn = (ev) => {
+      if (ev.type === "assistant" && !ev.parent_tool_use_id) {
+        for (const b of ev.message?.content || []) if (b.type === "text" && b.text?.trim()) parts.push(b.text.trim());
+      } else if (ev.type === "result") {
+        const text = String(ev.result || "").trim() || parts.join("\n\n");
+        if (text || ev.subtype !== "success" || ++quiet >= 4) { stop(); resolve(text || (ev.subtype === "success" ? "" : `(Claude Code stopped: ${ev.subtype})`)); return; }
+        parts = []; // an empty turn (e.g. a background task finishing): keep waiting
+      } else if (ev.exited) { stop(); resolve(parts.join("\n\n") || "(Claude Code ended)"); }
+    };
+    signal?.addEventListener("abort", () => { stop(); reject(new Error("cancelled")); });
+    (c.replyCollectors ||= []).push(fn);
+  });
+}
 const guestLocks = new Map(); // session path -> promise: one background helper per chat at a time
 const sleep = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal?.addEventListener("abort", () => { clearTimeout(t); no(new Error("cancelled")); }); });
 // Deliver `message` from `from` ({ id, desc }) to a resolved target and return its reply text.
@@ -385,10 +407,9 @@ async function busDeliver(from, target, message, signal) {
       const c = ccState.get(key);
       try {
         for (let i = 0; c.status.busy && i < 1800; i++) await sleep(1000, signal); // let it finish what it's doing
-        const done = ccNextResult(c, 30 * 60e3, signal);
+        const done = ccReply(c, 30 * 60e3, signal);
         await api.ccSend({ key, text: `${header}\n\n${message}` });
-        const ev = await done;
-        text = ev.result || (ev.subtype === "success" ? "" : `(Claude Code stopped: ${ev.subtype})`);
+        text = await done;
       } finally { if (startedHere) api.ccStop({ key }).catch(() => {}); }
     }
     broadcast("bus:reply", { fromName: target.name, toName: from.name, reply: text });
@@ -1268,6 +1289,7 @@ function attachCc(node, ccId, started) {
           broadcast("cc:status", ccSummary(key));
           if ((ev.pending?.length || 0) > was && !ev.replayed) broadcast("cc:needs", { ...ccSummary(key), request: ev.pending[ev.pending.length - 1] });
           if (ev.exited && c.resultWaiters?.length) { const ws = c.resultWaiters; c.resultWaiters = []; ws.forEach((f) => f({ type: "result", subtype: "ended", result: "" })); }
+          if (ev.exited && c.replyCollectors?.length) for (const f of [...c.replyCollectors]) f({ exited: true });
           // Background notifications: new approvals, and approvals answered (so phones can clear them).
           const before = new Set((c.notified || []));
           const now = new Set((ev.pending || []).map((p) => p.request_id));
@@ -1280,6 +1302,7 @@ function attachCc(node, ccId, started) {
           continue;
         }
         if (ev.type === "pi_bus") { c.busSeen ||= new Set(); if (!c.busSeen.has(ev.reqId)) { c.busSeen.add(ev.reqId); ccBus(c, ev); } continue; }
+        if (!replaying && c.replyCollectors?.length) for (const f of [...c.replyCollectors]) f(ev);
         if (ev.type === "result" && !replaying && c.resultWaiters?.length) { const ws = c.resultWaiters; c.resultWaiters = []; ws.forEach((f) => f(ev)); }
         if (ev.type === "system" && ev.subtype === "init") c.status = { ...c.status, model: ev.model, cwd: ev.cwd, sessionId: ev.session_id };
         if (ev.type === "result" && !replaying) {
