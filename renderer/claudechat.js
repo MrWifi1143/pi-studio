@@ -19,7 +19,37 @@ const CC_MODES = [
   ["dontAsk", "Don't ask", "Anything not already allowed is refused, no prompts"],
   ["bypassPermissions", "Bypass all", "Everything runs without asking — be careful"],
 ];
-const S_CC = { open: null, statuses: new Map() }; // key -> status summary
+const S_CC = { open: null, statuses: new Map() };
+// Claude Code's model list as a tree: Default, then a family per model line (newest version first).
+const CC_FAMILIES = ["Fable", "Opus", "Sonnet", "Haiku"];
+function modelTree(models) {
+  const seen = new Set(), top = [], families = new Map();
+  const ver = (md) => parseFloat((String(md.displayName || "").match(/(\d+(?:\.\d+)?)/) || [])[1] || "0");
+  for (const md of models) {
+    const id = md.resolvedModel || md.value;
+    if (md.value === "default") { top.push(md); continue; }
+    if (seen.has(id)) continue; // "opus" and the newest Opus are the same model
+    seen.add(id);
+    const fam = CC_FAMILIES.find((f) => new RegExp(`^${f}\\b`, "i").test(md.displayName || ""));
+    if (!fam) { top.push(md); continue; }
+    if (!families.has(fam)) families.set(fam, []);
+    families.get(fam).push(md);
+  }
+  for (const list of families.values()) list.sort((a, b) => ver(b) - ver(a));
+  return { top, families: new Map(CC_FAMILIES.filter((f) => families.has(f)).map((f) => [f, families.get(f)])) };
+}
+// For chats that lost Claude Code's list: the last full one seen, else the list as of Dec 2026.
+function ccModelsFallback() {
+  try { const l = JSON.parse(localStorage.getItem("pistudio.ccModels")); if (Array.isArray(l) && l.length) return l; } catch {}
+  const M = (value, displayName, description) => ({ value, displayName, resolvedModel: value === "default" ? undefined : value, description });
+  return [
+    M("default", "Default (recommended)", "Claude Code's recommended model"),
+    M("claude-fable-5-2", "Fable 5.2", "For your toughest challenges"), M("claude-fable-5-1", "Fable 5.1", ""), M("claude-fable-5", "Fable 5", ""),
+    M("claude-opus-5-5", "Opus 5.5", "For complex work and everyday tasks"), M("claude-opus-5", "Opus 5", ""), M("claude-opus-4-8", "Opus 4.8", ""), M("claude-opus-4-7", "Opus 4.7", ""), M("claude-opus-4-6", "Opus 4.6", ""),
+    M("claude-sonnet-5-5", "Sonnet 5.5", "Most efficient for simpler tasks"), M("claude-sonnet-5", "Sonnet 5", ""), M("claude-sonnet-4-6", "Sonnet 4.6", ""),
+    M("claude-haiku-5-5", "Haiku 5.5", "Fastest for quick answers"), M("claude-haiku-4-5-20251001", "Haiku 4.5", ""),
+  ];
+} // key -> status summary
 
 // ---------------------------------------------------------------- global: approvals everywhere
 window.bridge.on("cc:status", (st) => {
@@ -271,18 +301,38 @@ async function openClaudeChat(item) {
     };
     tagEl.onclick = () => {
       if (!key || status.exited) return toast("Send a message first — models load when the chat starts.", "info");
-      // A chat that started before this was fixed may have lost Claude Code's list: offer its standard names
-      // (Claude Code accepts these and picks the current version of each).
-      if (!ccMeta.models.length && !GEM) ccMeta.models = [
-        { value: "default", displayName: "Default", description: "Claude Code's recommended model" },
-        { value: "opus", displayName: "Opus", description: "Most capable" },
-        { value: "sonnet", displayName: "Sonnet", description: "Fast and capable" },
-        { value: "haiku", displayName: "Haiku", description: "Fastest" },
-      ];
+      // A chat that lost Claude Code's list (long chats, before that was fixed): use the last full list seen.
+      if (!ccMeta.models.length && !GEM) ccMeta.models = ccModelsFallback();
       if (!ccMeta.models.length) return toast("Model list not loaded yet.", "info");
       floatingMenu(tagEl, (m) => {
-        m.append(h("div", "menu-group", `${TOOL} model`));
-        for (const md of ccMeta.models) m.append(menuItem(md.displayName || md.value, async () => { await safe(call, "ccControl", { key, subtype: "set_model", model: md.value }); setCurModel(md.resolvedModel || md.value); }, { desc: md.description || "", check: curInfo() === md }));
+        const pick = (md) => menuItem(md.displayName || md.value, async () => { await safe(call, "ccControl", { key, subtype: "set_model", model: md.value }); setCurModel(md.resolvedModel || md.value); }, { desc: md.description || "", check: !!curInfo() && (curInfo().resolvedModel || curInfo().value) === (md.resolvedModel || md.value) });
+        const tree = GEM ? null : modelTree(ccMeta.models);
+        // Fit the menu back above the model button after its contents change.
+        const place = () => { const r = tagEl.getBoundingClientRect(), mr = m.getBoundingClientRect(); m.style.top = Math.max(10, r.top - mr.height - 6) + "px"; m.style.left = Math.max(10, Math.min(r.left, innerWidth - mr.width - 10)) + "px"; };
+        const draw = (fam) => {
+          m.replaceChildren();
+          if (fam) { // one family's versions, newest first
+            const back = menuItem("← Back", () => {}, { desc: "All models" });
+            back.onclick = (e) => { e.stopPropagation(); draw(null); };
+            m.append(back, h("div", "menu-group", `${fam} versions`));
+            for (const md of tree.families.get(fam)) m.append(pick(md));
+            return place();
+          }
+          m.append(h("div", "menu-group", `${TOOL} model`));
+          if (!tree) { for (const md of ccMeta.models) m.append(pick(md)); }
+          else {
+            for (const md of tree.top) m.append(pick(md));
+            for (const [fam, list] of tree.families) {
+              const curFam = curInfo() && list.some((x) => (x.resolvedModel || x.value) === (curInfo().resolvedModel || curInfo().value));
+              const it = menuItem(`${fam} ›`, () => {}, { desc: `${list[0].displayName}${list.length > 1 ? ` · ${list.length} versions` : ""}`, check: curFam });
+              it.onclick = (e) => { e.stopPropagation(); draw(fam); };
+              m.append(it);
+            }
+          }
+          extras();
+          place();
+        };
+        const extras = () => {
         const info = curInfo();
         if (GEM) return; // Gemini: model only (no effort / fast mode)
         const levels = info ? (info.supportsEffort ? info.supportedEffortLevels || [] : []) : [...new Set(ccMeta.models.flatMap((md) => md.supportedEffortLevels || []))];
@@ -300,6 +350,8 @@ async function openClaudeChat(item) {
             applySettings({ fastMode: !cur.fast }, () => { cur.wantFast = !cur.fast; if (!cur.wantFast) cur.fast = false; toast(cur.wantFast ? "Fast mode requested — it applies from your next message." : "Fast mode off.", "info"); });
           }, { desc: blocked ? FAST_WHY[cur.fastWhy] : "Faster replies; uses your usage limits faster" }));
         }
+        };
+        draw(null);
       });
     };
 
@@ -537,7 +589,7 @@ async function openClaudeChat(item) {
         case "control_response": {
           const r = ev.response?.response;
           if (r?.commands) ccMeta.commands = r.commands;
-          if (r?.models) ccMeta.models = r.models;
+          if (r?.models) { ccMeta.models = r.models; if (!GEM && r.models.length > 4) try { localStorage.setItem("pistudio.ccModels", JSON.stringify(r.models)); } catch {} }
           break;
         }
         case "assistant":
