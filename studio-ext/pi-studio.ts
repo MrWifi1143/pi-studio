@@ -3,6 +3,7 @@
 //  2. Agent messaging: list_agents / message_agent tools that talk to the other agents through the app's local bus.
 import { Type } from "typebox";
 import { statSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { resolve as resolvePath } from "node:path";
 import {
   createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition,
@@ -19,16 +20,34 @@ function headerEntries(h: any): [string, string][] {
   return Object.entries(h).map(([k, v]) => [k, String(v)]);
 }
 
-async function bus(path: string, body?: unknown, signal?: AbortSignal) {
-  const res = await fetch(`${BUS}${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "content-type": "application/json", "x-studio-token": TOKEN, "x-studio-agent": SELF || "" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
+// Calls to Pi Studio's server. Plain http on purpose: fetch gives up after 5 minutes without a response, and a
+// Claude helper or another chat can take much longer to answer — that cut-off was stopping helpers mid-work.
+// Cancelling (the tool call was stopped) still ends the request.
+function bus(path: string, body?: unknown, signal?: AbortSignal): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : JSON.stringify(body);
+    const u = new URL(BUS + path);
+    const req = httpRequest({
+      hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: data === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json", "x-studio-token": TOKEN, "x-studio-agent": SELF || "", ...(data ? { "content-length": Buffer.byteLength(data) } : {}) },
+    }, (res) => {
+      let buf = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => (buf += d));
+      res.on("end", () => {
+        let j: any = {};
+        try { j = JSON.parse(buf || "{}"); } catch {}
+        if ((res.statusCode || 0) >= 400) reject(new Error(j.error || `bus error ${res.statusCode}`)); else resolve(j);
+      });
+    });
+    req.on("error", reject);
+    if (signal) {
+      if (signal.aborted) { req.destroy(); return reject(new Error("cancelled")); }
+      signal.addEventListener("abort", () => req.destroy(new Error("cancelled")), { once: true });
+    }
+    if (data) req.write(data);
+    req.end();
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `bus error ${res.status}`);
-  return data;
 }
 
 // ---- Security levels: where this chat's tools act (set by Pi Studio's security button).

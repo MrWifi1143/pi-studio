@@ -67,7 +67,8 @@ proc.stdout.on("data", (d) => {
 proc.stderr.on("data", (d) => { c.err = (c.err + d).slice(-4000); });
 proc.on("exit", (code) => {
   c.exited = true; c.code = code; c.busy = false; c.pending.clear();
-  if (code) push({ type: "pi_error", message: c.err.trim().split("\n").slice(-4).join("\n") || `Claude Code exited (${code})` });
+  // Ended on purpose (a finished helper, /exit): not an error, even if Claude Code had to be told twice to close.
+  if (code && !c.stopRequested) push({ type: "pi_error", message: c.err.trim().split("\n").slice(-4).join("\n") || `Claude Code exited (${code})` });
   status();
   for (const r of c.listeners) r.end();
   c.listeners.clear();
@@ -149,7 +150,7 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 200, { ok: true });
     }
-    if (req.url === "/stop") { proc.stdin.end(); setTimeout(() => { if (!c.exited) proc.kill("SIGTERM"); }, 3000); return send(res, 200, { ok: true }); }
+    if (req.url === "/stop") { c.stopRequested = true; proc.stdin.end(); setTimeout(() => { if (!c.exited) proc.kill("SIGTERM"); }, 3000); return send(res, 200, { ok: true }); }
     send(res, 404, { error: "not found" });
   } catch (e) { send(res, 500, { error: e.message }); }
 });
