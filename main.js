@@ -1596,7 +1596,7 @@ Object.assign(api, {
         const prof = profiles[m];
         // Your own "Context size" choice wins over the automatic (fits-on-GPU) size.
         entry.contextWindow = prof?.userMax || Math.min(k ? info[k] : 262144, prof?.maxCtx || 32768);
-        entry.maxTokens = Math.min(8192, Math.floor(entry.contextWindow / 4));
+        entry.maxTokens = localMaxTokens(entry.contextWindow);
         if (!prof) needMeasure.push(m);
         if ((sh.capabilities || []).includes("vision")) entry.input = ["text", "image"];
         if ((sh.capabilities || []).includes("thinking")) entry.reasoning = true;
@@ -1618,7 +1618,7 @@ Object.assign(api, {
         const prof = await nodeJson(node, "POST", "/models/ctxprofile", { model: m }, 10 * 60e3).catch(() => null);
         if (!prof?.maxCtx) continue;
         const c2 = modelsConfig(), e = c2.providers?.[provider]?.models?.find((x) => x.id === m);
-        if (e) { e.contextWindow = prof.userMax || prof.maxCtx; e.maxTokens = Math.min(8192, Math.floor(e.contextWindow / 4)); tuneCompaction(provider, m, e.contextWindow); writeJsonPrivate(MODELS_FILE, c2); restartIdleAgents(); }
+        if (e) { e.contextWindow = prof.userMax || prof.maxCtx; e.maxTokens = localMaxTokens(e.contextWindow); tuneCompaction(provider, m, e.contextWindow); writeJsonPrivate(MODELS_FILE, c2); restartIdleAgents(); }
       }
     })();
     return { provider };
@@ -1664,7 +1664,7 @@ Object.assign(api, {
     const cfg = modelsConfig();
     const prov = Object.entries(cfg.providers || {}).find(([, p]) => p.baseUrl === `${node.url}/ollama/v1`);
     const e = prov?.[1].models?.find((x) => x.id === model);
-    if (e) { e.contextWindow = size; e.maxTokens = Math.min(8192, Math.floor(size / 4)); tuneCompaction(prov[0], model, size); writeJsonPrivate(MODELS_FILE, cfg); restartIdleAgents(); }
+    if (e) { e.contextWindow = size; e.maxTokens = localMaxTokens(size); tuneCompaction(prov[0], model, size); writeJsonPrivate(MODELS_FILE, cfg); restartIdleAgents(); }
     return { auto: prof.maxCtx, user: prof.userMax || null, modelMax: prof.modelMax, inPi: e?.contextWindow || null };
   },
   modelSettingsSet: ({ id, model, sampling }) => {
@@ -2107,6 +2107,22 @@ async function autoPairLocalAgent() {
     console.log(`Connected this PC's Pi Studio agent ("${n.name}").`);
   } catch (e) { console.log(`(this PC's agent wasn't connected: ${e.message})`); }
 }
+// How long one reply from a local model may be (thinking + answer). 8K for small contexts; with big contexts a
+// thinking model needs much more, or long thinking uses it all up and the reply stops ("hit the output limit").
+// 32K ctx → 8K · 128K → 16K · 256K → 32K. (The PC agent limits thinking to half of this unless you set a limit.)
+function localMaxTokens(ctx) { return Math.max(Math.min(8192, Math.floor(ctx / 4)), Math.min(32768, Math.floor(ctx / 8))); }
+// Models added before that change still have the old 8K cap: raise them (only ever up).
+function fixLocalMaxTokens() {
+  try {
+    const mc = modelsConfig();
+    let changed = false;
+    for (const [pn, pv] of Object.entries(mc.providers || {})) {
+      if (!pn.startsWith("pc-")) continue;
+      for (const m of pv.models || []) { const want = m.contextWindow ? localMaxTokens(m.contextWindow) : 0; if (want > (m.maxTokens || 0)) { m.maxTokens = want; changed = true; } }
+    }
+    if (changed) writeJsonPrivate(MODELS_FILE, mc);
+  } catch (e) { console.error("fixLocalMaxTokens:", e.message); }
+}
 // A computer's address can change (moved networks); keep Pi's model routes (models.json) on its current one.
 function healNodeUrls() {
   try {
@@ -2122,6 +2138,7 @@ function healNodeUrls() {
 app.whenReady().then(async () => {
   loadSettings();
   healNodeUrls();
+  fixLocalMaxTokens();
   await startBus();
   for (const cfg of settings.agents) agents.set(cfg.id, new Agent(cfg));
   checkHealth();

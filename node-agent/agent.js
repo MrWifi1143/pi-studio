@@ -757,11 +757,15 @@ async function stopLlama() {
   clearTimeout(llama.idle);
   await run("systemctl", ["--user", "stop", u], { timeout: 20000 });
 }
+// How long one reply may be (thinking + answer) for a context size — the same rule as Pi Studio's server.
+const replyAllowance = (ctx) => Math.max(Math.min(8192, Math.floor(ctx / 4)), Math.min(32768, Math.floor(ctx / 8)));
 async function llamaHealthy() { try { const r = await fetch(`http://127.0.0.1:${LLAMA_PORT}/health`, { signal: AbortSignal.timeout(2000) }); return r.ok; } catch { return false; } }
 async function ensureLlama(model) {
   const prof = cfg.ctxProfiles?.[model];
   const ctx = prof?.userMax || prof?.maxCtx || 32768;
-  const budget = cfg.llamaBudget?.[model] ?? -1;
+  // Thinking limit: yours if set; otherwise half of what one reply may be (Pi Studio's allowance for this
+  // context: 8K / 16K / 32K), so long thinking can't use up the whole reply before the answer.
+  const budget = cfg.llamaBudget?.[model] ?? Math.floor(replyAllowance(ctx) / 2);
   const kv = cfg.llamaKv?.[model] || "q8_0";
   const rpc = engineOf(model) === "llama-pool" && (await poolUp(cfg.llamaRpc || RPC_DEFAULT)) ? cfg.llamaRpc || RPC_DEFAULT : null;
   if (llama.model === model && llama.ctx === ctx && llama.budget === budget && llama.kv === kv && llama.rpc === rpc && (await llamaHealthy())) return LLAMA_PORT;
@@ -855,6 +859,10 @@ function proxyOllama(req, res, p) {
         if (Array.isArray(b.messages)) trimReasoning(b.messages);
         if (b.model && isLlama(b.model) && /\/v1\/chat\/completions$/.test(u.pathname)) {
           const port = await ensureLlama(b.model);
+          // Chats set up before replies scaled with context still ask for 8K: raise it to this context's allowance,
+          // so long thinking doesn't stop the reply ("hit the output limit").
+          const allow = replyAllowance(llama.ctx || 32768);
+          for (const k of ["max_tokens", "max_completion_tokens"]) if (b[k] && b[k] < allow) b[k] = allow;
           touchLlama();
           const body = JSON.stringify(b);
           const lr = http.request({ hostname: "127.0.0.1", port, path: "/v1/chat/completions", method: "POST", headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });

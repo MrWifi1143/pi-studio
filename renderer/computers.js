@@ -1206,7 +1206,7 @@ async function openModelSettings(n, model) {
     const kvSel = h("select"); kvSel.append(new Option("8-bit (best)", "q8_0"), new Option("4-bit (more context)", "q4_0")); kvSel.value = en.kv || "q8_0";
     kvRow.append(kvTxt, kvSel);
     const budRow = h("div", "ms-row" + (/^llama/.test(en.engine) ? "" : " hidden"));
-    const budTxt = h("div"); budTxt.append(h("b", null, "Thinking limit"), h("div", "hint", "Most tokens it may think before it must answer (from the model card). Empty = no limit."));
+    const budTxt = h("div"); budTxt.append(h("b", null, "Thinking limit"), h("div", "hint", "Most tokens it may think before it must answer (from the model card). Empty = automatic: half of what one reply may be, so it always has room left to answer."));
     const bud = h("input"); bud.type = "number"; bud.min = "0"; bud.step = "256"; bud.placeholder = "no limit"; bud.value = en.budget ?? "";
     budRow.append(budTxt, bud);
     const saveEngine = async () => {
